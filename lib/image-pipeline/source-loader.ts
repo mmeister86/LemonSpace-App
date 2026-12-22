@@ -89,6 +89,15 @@ function isLikelyVideoUrl(sourceUrl: string): boolean {
   }
 }
 
+// Browsers auto-upgrade <img> on https pages but block fetch() for http URLs as mixed content.
+function toFetchableUrl(sourceUrl: string): string {
+  if (!globalThis.location?.origin.startsWith("https:")) {
+    return sourceUrl;
+  }
+
+  return sourceUrl.replace(/^http:/i, "https:");
+}
+
 async function decodeVideoFrameBitmap(blob: Blob): Promise<ImageBitmap> {
   if (typeof document === "undefined") {
     return await createImageBitmap(blob);
@@ -148,7 +157,7 @@ function getOrCreateSourceBitmapPromise(sourceUrl: string): Promise<ImageBitmap>
   };
 
   const promise = (async () => {
-    const response = await fetch(sourceUrl);
+    const response = await fetch(toFetchableUrl(sourceUrl));
     if (!response.ok) {
       throw new Error(`Render source failed: ${response.status}`);
     }

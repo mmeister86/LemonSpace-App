@@ -138,7 +138,8 @@ export async function searchFreepikAssets(args: {
           id: item.id,
           title: item.title ?? "Untitled",
           assetType: args.assetType,
-          previewUrl: item.image.source.url,
+          // The API delivers http URLs, which browsers refuse to fetch() from our https app.
+          previewUrl: item.image.source.url.replace(/^http:/i, "https:"),
           intrinsicWidth: parsedSize.width,
           intrinsicHeight: parsedSize.height,
           sourceUrl: item.url,
