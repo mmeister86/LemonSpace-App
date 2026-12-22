@@ -1316,4 +1316,102 @@ describe("loadSourceBitmap", () => {
     expect(drawImage).toHaveBeenNthCalledWith(1, baseBitmap, 0, 0, 200, 100, -100, -50, 200, 100);
     expect(drawImage).toHaveBeenNthCalledWith(2, overlayBitmap, 0, 0, 100, 50, -50, -25, 100, 50);
   });
+
+  it("applies the pipeline of a render input to its mixer layer", async () => {
+    const applyTonalSteps = vi.fn();
+    vi.doMock("@/lib/image-pipeline/backend/backend-router", () => ({
+      runFullPipelineWithBackendRouter: applyTonalSteps,
+    }));
+    const sourceBitmap = { width: 200, height: 100 } as ImageBitmap;
+    const contexts: Array<{ drawImage: ReturnType<typeof vi.fn> }> = [];
+    const nativeCreateElement = document.createElement.bind(document);
+    vi.spyOn(document, "createElement").mockImplementation((tagName: string) => {
+      if (tagName.toLowerCase() !== "canvas") {
+        return nativeCreateElement(tagName);
+      }
+
+      const context = {
+        clearRect: vi.fn(),
+        drawImage: vi.fn(),
+        getImageData: vi.fn().mockReturnValue({ data: new Uint8ClampedArray(4) }),
+        putImageData: vi.fn(),
+        save: vi.fn(),
+        restore: vi.fn(),
+        beginPath: vi.fn(),
+        rect: vi.fn(),
+        clip: vi.fn(),
+        translate: vi.fn(),
+        rotate: vi.fn(),
+      };
+      contexts.push(context);
+      return { width: 0, height: 0, getContext: () => context } as unknown as HTMLCanvasElement;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: { get: () => "image/png" },
+        blob: vi.fn().mockResolvedValue(new Blob(["original"])),
+      }),
+    );
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn().mockImplementation(async (input: unknown) =>
+        input instanceof Blob
+          ? sourceBitmap
+          : { width: (input as HTMLCanvasElement).width, height: (input as HTMLCanvasElement).height },
+      ),
+    );
+
+    const { loadRenderSourceBitmap } = await importSubject();
+    const tonalStep = { nodeId: "curves", type: "curves", params: {} };
+
+    const result = await loadRenderSourceBitmap({
+      sourceComposition: {
+        kind: "mixer",
+        stage: null,
+        layers: [
+          {
+            id: "base",
+            handleId: "layer-in",
+            source: {
+              kind: "image",
+              url: "https://cdn.example.com/original.png",
+              steps: [
+                { nodeId: "crop", type: "crop", params: { crop: { x: 0, y: 0, width: 0.5, height: 1 } } },
+                tonalStep,
+              ],
+            },
+            x: 0,
+            y: 0,
+            width: 1,
+            height: 1,
+            rotation: 0,
+            crop: { left: 0, top: 0, right: 0, bottom: 0 },
+            opacity: 100,
+            blendMode: "normal",
+            visible: true,
+            locked: false,
+          },
+        ],
+        blendMode: "normal",
+        opacity: 100,
+        overlayX: 0,
+        overlayY: 0,
+        overlayWidth: 1,
+        overlayHeight: 1,
+        cropLeft: 0,
+        cropTop: 0,
+        cropRight: 0,
+        cropBottom: 0,
+      },
+    });
+
+    expect(result).toMatchObject({ width: 100, height: 100 });
+    expect(applyTonalSteps).toHaveBeenCalledWith(
+      expect.objectContaining({ steps: [tonalStep], width: 100, height: 100 }),
+    );
+    vi.doUnmock("@/lib/image-pipeline/backend/backend-router");
+  });
 });

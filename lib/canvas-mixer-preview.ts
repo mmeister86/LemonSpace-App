@@ -111,7 +111,7 @@ function mergeLayersWithIncomingHandles(args: {
     seen.add(handle);
     layers.push(createDefaultMixerLayerData(handle, layers.length, {
       stage: args.stage,
-      sourceSize: sourceNode ? resolveMixerSourceStageSize(sourceNode) : null,
+      sourceSize: sourceNode ? resolveMixerSourceStageSize(sourceNode, args.graph) : null,
     }));
   }
 
@@ -164,7 +164,12 @@ function resolveLayerSourceFromNode(args: {
       return undefined;
     }
     if (preview.sourceUrl) {
-      return { kind: "image", url: preview.sourceUrl };
+      return {
+        kind: "image",
+        url: preview.sourceUrl,
+        ...resolveMixerSourceStageSize(args.sourceNode, args.graph),
+        ...(preview.steps.length > 0 ? { steps: preview.steps } : {}),
+      };
     }
 
     const renderOutputUrl = resolveRenderOutputUrl(args.sourceNode, {
@@ -227,12 +232,12 @@ function resolveV2LayerSources(args: {
 
   const layers: MixerPreviewLayer[] = [];
   let expectedVisibleCount = 0;
+  // Hidden layers stay in the list so the node can offer to show them again.
   for (const layer of args.layers) {
-    if (!layer.visible) {
-      continue;
+    if (layer.visible) {
+      expectedVisibleCount += 1;
     }
 
-    expectedVisibleCount += 1;
     const source = resolveLayerSourceFromEdge({
       edge: edgeByHandle.get(layer.handleId) ?? null,
       graph: args.graph,
@@ -265,12 +270,12 @@ export function resolveMixerPreviewFromGraph(args: {
   const incomingEdges = args.graph.incomingEdgesByTarget.get(args.nodeId) ?? [];
   if (isV2MixerData(node.data) || incomingEdges.some((edge) => isV2MixerHandle(edge.targetHandle))) {
     const v2 = normalizeMixerLayerCompositionData(node.data);
+    // The persisted stage only caches the layer-in size, so the live source wins.
     const stage =
-      v2.stage ??
       resolveMixerBaseStageFromGraph({
         incomingEdges,
         graph: args.graph,
-      });
+      }) ?? v2.stage;
     const layers = mergeLayersWithIncomingHandles({
       layers: v2.layers,
       incomingEdges,
@@ -294,8 +299,9 @@ export function resolveMixerPreviewFromGraph(args: {
     }
 
     if (resolved.layers.length > 0) {
+      const visibleCount = resolved.layers.filter((layer) => layer.visible).length;
       return {
-        status: resolved.layers.length === resolved.expectedVisibleCount ? "ready" : "partial",
+        status: visibleCount === resolved.expectedVisibleCount ? "ready" : "partial",
         stage,
         layers: resolved.layers,
         ...normalized,

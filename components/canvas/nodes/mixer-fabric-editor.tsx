@@ -6,11 +6,16 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Canvas as FabricCanvas, FabricObject } from "fabric";
+import type { Canvas as FabricCanvas, FabricImage, FabricObject } from "fabric";
 
 import type { MixerPreviewLayer } from "@/lib/canvas-mixer-preview";
 import { MIXER_STAGE_FALLBACK_SIZE } from "@/lib/canvas-mixer-stage";
-import type { CanvasPreviewQuality } from "@/lib/canvas-preview-quality";
+import {
+  mixerRenderPreviewPipelineWidthForQuality,
+  type CanvasPreviewQuality,
+} from "@/lib/canvas-preview-quality";
+import type { MixerImageLayerSource } from "@/lib/canvas-render-preview";
+import { renderPreviewWithWorkerFallback } from "@/lib/image-pipeline/worker-client";
 
 type FabricObjectWithLayer = FabricObject & {
   data?: {
@@ -26,7 +31,7 @@ type MixerFabricCanvasElements = {
 
 type MixerFabricLayerPlacement = Pick<
   MixerPreviewLayer,
-  "id" | "x" | "y" | "width" | "height" | "rotation" | "opacity" | "locked"
+  "id" | "x" | "y" | "width" | "height" | "rotation" | "opacity" | "locked" | "visible" | "blendMode"
 >;
 type MixerFabricLayerTransformPatch = Pick<
   MixerPreviewLayer,
@@ -116,30 +121,52 @@ export function buildMixerFabricLayerObjectOptions(args: {
 }) {
   const frameWidth = args.layer.width * args.editorSize.width;
   const frameHeight = args.layer.height * args.editorSize.height;
-  const left = args.layer.x * args.editorSize.width;
-  const top = args.layer.y * args.editorSize.height;
+  const interactive = args.layer.visible && !args.layer.locked;
+  const globalCompositeOperation: GlobalCompositeOperation =
+    args.layer.blendMode === "normal" ? "source-over" : args.layer.blendMode;
 
   return {
     frameWidth,
     frameHeight,
     shared: {
-      left,
-      top,
-      originX: "left" as const,
-      originY: "top" as const,
+      // Center origin: rotation pivots around the frame center, exactly like the bake.
+      left: args.layer.x * args.editorSize.width + frameWidth / 2,
+      top: args.layer.y * args.editorSize.height + frameHeight / 2,
+      originX: "center" as const,
+      originY: "center" as const,
       angle: args.layer.rotation,
       opacity: args.layer.opacity / 100,
-      selectable: !args.layer.locked,
-      evented: !args.layer.locked,
+      strokeWidth: 0,
+      visible: args.layer.visible,
+      selectable: interactive,
+      evented: interactive,
+      globalCompositeOperation,
       lockScalingFlip: true,
       data: { layerId: args.layer.id },
     },
   };
 }
 
+export function readMixerFabricObjectTransform(args: {
+  object: FabricObject;
+  editorSize: { width: number; height: number };
+}): MixerFabricLayerTransformPatch {
+  const center = args.object.getCenterPoint();
+  const width = args.object.getScaledWidth() / args.editorSize.width;
+  const height = args.object.getScaledHeight() / args.editorSize.height;
+
+  return {
+    x: center.x / args.editorSize.width - width / 2,
+    y: center.y / args.editorSize.height - height / 2,
+    width,
+    height,
+    rotation: (((args.object.angle ?? 0) % 360) + 360) % 360,
+  };
+}
+
 function readMixerFabricLayerSourceKey(layer: MixerPreviewLayer): string {
   if (layer.source.kind === "image") {
-    return `image:${layer.source.url}`;
+    return `image:${layer.source.url}:${JSON.stringify(layer.source.steps ?? [])}`;
   }
 
   return [
@@ -158,6 +185,29 @@ export function buildMixerFabricLayerBuildKey(layers: readonly MixerPreviewLayer
       source: readMixerFabricLayerSourceKey(layer),
     })),
   );
+}
+
+export async function loadMixerFabricImage(args: {
+  fabric: typeof import("fabric");
+  source: MixerImageLayerSource;
+  previewWidth: number;
+}): Promise<FabricImage> {
+  if (!args.source.steps?.length) {
+    return await args.fabric.FabricImage.fromURL(args.source.url);
+  }
+
+  const result = await renderPreviewWithWorkerFallback({
+    sourceUrl: args.source.url,
+    steps: args.source.steps,
+    previewWidth: args.previewWidth,
+    includeHistogram: false,
+  });
+  const element = document.createElement("canvas");
+  element.width = result.width;
+  element.height = result.height;
+  element.getContext("2d")?.putImageData(result.imageData, 0, 0);
+
+  return new args.fabric.FabricImage(element);
 }
 
 export function applyMixerFabricNoDragClasses(elements: MixerFabricCanvasElements): void {
@@ -206,7 +256,7 @@ export function shouldSkipMixerFabricLayoutSync(args: {
   );
 }
 
-function applyMixerFabricObjectLayout(args: {
+export function applyMixerFabricObjectLayout(args: {
   object: FabricObject;
   layer: MixerPreviewLayer;
   editorSize: { width: number; height: number };
@@ -218,9 +268,20 @@ function applyMixerFabricObjectLayout(args: {
 
   args.object.set(shared);
   if (args.layer.source.kind === "image") {
+    const { width: sourceWidth, height: sourceHeight } = (
+      args.object as FabricImage
+    ).getOriginalSize();
+    const { left, top, right, bottom } = args.layer.crop;
+    const width = Math.max(1, (1 - left - right) * sourceWidth);
+    const height = Math.max(1, (1 - top - bottom) * sourceHeight);
+
     args.object.set({
-      scaleX: frameWidth / Math.max(1, args.object.width),
-      scaleY: frameHeight / Math.max(1, args.object.height),
+      cropX: left * sourceWidth,
+      cropY: top * sourceHeight,
+      width,
+      height,
+      scaleX: frameWidth / width,
+      scaleY: frameHeight / height,
     });
   } else {
     args.object.set({
@@ -353,33 +414,21 @@ export function MixerFabricEditor({
 
       const objects = await Promise.all(
         layersToBuild.map(async (layer) => {
-          const { frameWidth, frameHeight, shared } = buildMixerFabricLayerObjectOptions({
-            layer,
-            editorSize,
-          });
-
-          if (layer.source.kind === "image") {
-            const image = await fabric.FabricImage.fromURL(
-              layer.source.url,
-              {},
-              shared,
-            );
-            image.set({
-              scaleX: frameWidth / Math.max(1, image.width),
-              scaleY: frameHeight / Math.max(1, image.height),
-            });
-            return image;
-          }
-
-          return new fabric.Textbox(readLayerText(layer), {
-            ...shared,
-            width: frameWidth,
-            height: frameHeight,
-            fontSize: 32,
-            fontFamily: "Manrope, system-ui, sans-serif",
-            fill: "#111827",
-            backgroundColor: "",
-          });
+          const object =
+            layer.source.kind === "image"
+              ? await loadMixerFabricImage({
+                  fabric,
+                  source: layer.source,
+                  previewWidth: mixerRenderPreviewPipelineWidthForQuality(previewQuality),
+                })
+              : new fabric.Textbox(readLayerText(layer), {
+                  fontSize: 32,
+                  fontFamily: "Manrope, system-ui, sans-serif",
+                  fill: "#111827",
+                  backgroundColor: "",
+                });
+          applyMixerFabricObjectLayout({ object, layer, editorSize });
+          return object;
         }),
       );
 
@@ -388,9 +437,19 @@ export function MixerFabricEditor({
         return;
       }
 
+      // Layers may have changed while images were loading.
+      for (const object of objects) {
+        const layerId = (object as FabricObjectWithLayer).data?.layerId;
+        const layer = latestLayersRef.current.find((candidate) => candidate.id === layerId);
+        if (layer) {
+          applyMixerFabricObjectLayout({ object, layer, editorSize });
+        }
+      }
       canvas.add(...objects);
       const activeObject = objects.find(
-        (object) => (object as FabricObjectWithLayer).data?.layerId === activeLayerIdRef.current,
+        (object) =>
+          object.visible &&
+          (object as FabricObjectWithLayer).data?.layerId === activeLayerIdRef.current,
       );
       if (activeObject) {
         canvas.setActiveObject(activeObject);
@@ -430,13 +489,7 @@ export function MixerFabricEditor({
           return;
         }
 
-        const patch = {
-          x: (fabricObject.left ?? 0) / editorSize.width,
-          y: (fabricObject.top ?? 0) / editorSize.height,
-          width: fabricObject.getScaledWidth() / editorSize.width,
-          height: fabricObject.getScaledHeight() / editorSize.height,
-          rotation: ((fabricObject.angle ?? 0) % 360 + 360) % 360,
-        };
+        const patch = readMixerFabricObjectTransform({ object: fabricObject, editorSize });
         transformingLayerIdsRef.current.delete(layerId);
         pendingTransformByLayerIdRef.current.set(layerId, patch);
         onSelectLayerRef.current(layerId);
@@ -468,7 +521,7 @@ export function MixerFabricEditor({
         nextCanvas?.dispose();
       }
     };
-  }, [editorSize, fabricRetinaScale, layerBuildKey]);
+  }, [editorSize, fabricRetinaScale, layerBuildKey, previewQuality]);
 
   useEffect(() => {
     const canvas = fabricCanvasRef.current;
@@ -524,7 +577,7 @@ export function MixerFabricEditor({
     const activeObject = canvas
       .getObjects()
       .find((object) => (object as FabricObjectWithLayer).data?.layerId === activeLayerId);
-    if (activeObject) {
+    if (activeObject?.visible) {
       canvas.setActiveObject(activeObject);
     } else {
       canvas.discardActiveObject();

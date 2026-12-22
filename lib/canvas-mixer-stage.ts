@@ -10,6 +10,8 @@ import {
   normalizeMixerLayerHandle,
 } from "@/lib/canvas-mixer-normalization";
 import { readNodeBypassed } from "@/lib/canvas-node-favorite";
+import { RENDER_PREVIEW_PIPELINE_TYPES } from "@/lib/canvas-render-preview";
+import { computeGeometryOutputSize } from "@/lib/image-pipeline/geometry-transform";
 import type {
   CanvasGraphEdgeLike,
   CanvasGraphNodeLike,
@@ -34,7 +36,8 @@ const TEXT_STAGE_FALLBACK_SIZE: MixerStageSize = {
 const MIXER_NODE_MIN_WIDTH = 360;
 const MIXER_NODE_MIN_HEIGHT = 460;
 const MIXER_NODE_EDITOR_MIN_HEIGHT = 260;
-const MIXER_NODE_CHROME_HEIGHT = MIXER_NODE_MIN_HEIGHT - MIXER_NODE_EDITOR_MIN_HEIGHT;
+// Header plus layer controls with a full layer list.
+const MIXER_NODE_CHROME_HEIGHT = 405;
 
 function readPositiveDimension(value: unknown): number | null {
   const parsed = typeof value === "string" ? Number(value) : value;
@@ -74,11 +77,49 @@ function readSourceDataStage(data: unknown): MixerStageSize | null {
   return { width, height };
 }
 
+// A render node has no size of its own: it is its upstream source after cropping.
+function resolveRenderStageSize(
+  renderNode: CanvasGraphNodeLike,
+  graph: CanvasGraphSnapshot,
+): MixerStageSize | null {
+  const visited = new Set<string>();
+  const cropNodes: CanvasGraphNodeLike[] = [];
+  let node: CanvasGraphNodeLike | undefined = renderNode;
+
+  while (node && (node.type === "render" || RENDER_PREVIEW_PIPELINE_TYPES.has(node.type))) {
+    if (visited.has(node.id)) {
+      return null;
+    }
+    visited.add(node.id);
+    if (node.type === "crop" && !readNodeBypassed(node.data)) {
+      cropNodes.unshift(node);
+    }
+
+    const edge: CanvasGraphEdgeLike | undefined = graph.incomingEdgesByTarget.get(node.id)?.[0];
+    node = edge ? graph.nodesById.get(edge.source) : undefined;
+  }
+
+  const sourceSize = node && node.type !== "mixer" ? readSourceDataStage(node.data) : null;
+  if (!sourceSize) {
+    return null;
+  }
+
+  return computeGeometryOutputSize(
+    sourceSize,
+    cropNodes.map((crop) => ({ nodeId: crop.id, type: crop.type, params: crop.data })),
+  );
+}
+
 export function resolveMixerSourceStageSize(
   node: CanvasGraphNodeLike | null | undefined,
+  graph?: CanvasGraphSnapshot,
 ): MixerStageSize | null {
   if (!node || readNodeBypassed(node.data) || !MIXER_SOURCE_NODE_TYPES.has(node.type)) {
     return null;
+  }
+
+  if (node.type === "render" && graph) {
+    return resolveRenderStageSize(node, graph);
   }
 
   const dataStage = readSourceDataStage(node.data);
@@ -107,7 +148,7 @@ export function resolveMixerBaseStageFromGraph(args: {
     return null;
   }
 
-  return resolveMixerSourceStageSize(args.graph.nodesById.get(baseEdge.source));
+  return resolveMixerSourceStageSize(args.graph.nodesById.get(baseEdge.source), args.graph);
 }
 
 export function mixerStageSizesEqual(

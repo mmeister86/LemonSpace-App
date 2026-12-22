@@ -329,7 +329,7 @@ export function MixerNodeBody({
         return {
           ...current,
           mixerVersion: 2,
-          stage: current.stage ?? previewState.stage ?? null,
+          stage: derivedStage ?? current.stage,
           layers: baseLayers.map((layer) =>
             layer.id === layerId || (targetHandle !== null && layer.handleId === targetHandle)
               ? updater(layer)
@@ -338,7 +338,7 @@ export function MixerNodeBody({
         };
       });
     },
-    [previewLayers, previewState.stage, updateLayerData],
+    [derivedStage, previewLayers, updateLayerData],
   );
 
   const moveLayer = useCallback(
@@ -359,12 +359,12 @@ export function MixerNodeBody({
         return {
           ...current,
           mixerVersion: 2,
-          stage: current.stage ?? previewState.stage ?? null,
+          stage: derivedStage ?? current.stage,
           layers,
         };
       });
     },
-    [previewLayers, previewState.stage, updateLayerData],
+    [derivedStage, previewLayers, updateLayerData],
   );
 
   const onLayerNumberChange =
@@ -659,7 +659,7 @@ export function MixerNodeBody({
 
   if (isLayerMode) {
     return (
-      <div className="grid h-full min-h-[420px] w-full grid-rows-[auto_minmax(0,1fr)_auto]">
+      <div className="grid h-full min-h-[420px] w-full grid-rows-[auto_minmax(180px,1fr)_minmax(0,auto)]">
         <div className="border-b border-border px-3 py-2 text-xs font-medium text-muted-foreground">
           Merge layers
         </div>
@@ -766,7 +766,7 @@ function MixerLayerControls({
   const activeLayer = layers.find((layer) => layer.id === activeLayerId) ?? layers.at(-1);
 
   return (
-    <div className="border-t border-border p-2 text-[11px]">
+    <div className="nowheel min-h-0 overflow-auto border-t border-border p-2 text-[11px]">
       <div className="mb-2 flex max-h-24 flex-col gap-1 overflow-auto">
         {[...layers].reverse().map((layer) => (
           <button

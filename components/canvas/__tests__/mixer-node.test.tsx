@@ -843,7 +843,7 @@ describe("MixerNode", () => {
     expect(mocks.queueNodeResize).toHaveBeenCalledWith({
       nodeId: "mixer-1",
       width: 520,
-      height: 460,
+      height: 665,
       skipHistory: true,
     });
     expect(

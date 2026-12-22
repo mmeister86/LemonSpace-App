@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildGraphSnapshot } from "@/lib/canvas-render-preview";
+import { buildGraphSnapshot, resolveRenderPreviewInputFromGraph } from "@/lib/canvas-render-preview";
 import { resolveMixerPreviewFromGraph } from "@/lib/canvas-mixer-preview";
 
 describe("resolveMixerPreviewFromGraph", () => {
@@ -896,5 +896,122 @@ describe("resolveMixerPreviewFromGraph", () => {
       cropBottom: 0,
       error: "duplicate-handle-edge",
     });
+  });
+});
+
+describe("resolveMixerPreview layer visibility", () => {
+  it("keeps hidden layers listed so they can be shown again", () => {
+    const layer = (id: string, handleId: string, visible: boolean) => ({
+      id,
+      handleId,
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+      visible,
+    });
+    const state = resolveMixerPreviewFromGraph({
+      nodeId: "mixer",
+      graph: buildGraphSnapshot([
+        { id: "base", type: "image", data: { url: "https://cdn.example.com/base.png" } },
+        { id: "top", type: "image", data: { url: "https://cdn.example.com/top.png" } },
+        {
+          id: "mixer",
+          type: "mixer",
+          data: {
+            mixerVersion: 2,
+            stage: null,
+            layers: [layer("a", "layer-in", true), layer("b", "layer-in-2", false)],
+          },
+        },
+      ], [
+        { source: "base", target: "mixer", targetHandle: "layer-in" },
+        { source: "top", target: "mixer", targetHandle: "layer-in-2" },
+      ]),
+    });
+
+    expect(state.status).toBe("ready");
+    expect(state.layers?.map((entry) => [entry.id, entry.visible])).toEqual([
+      ["a", true],
+      ["b", false],
+    ]);
+  });
+});
+
+describe("mixer render inputs and stage", () => {
+  const cropData = { crop: { x: 0, y: 0, width: 0.5, height: 1 } };
+  const nodes = [
+    {
+      id: "asset",
+      type: "asset",
+      data: { url: "https://cdn.example.com/original.jpg", intrinsicWidth: 2000, intrinsicHeight: 1000 },
+    },
+    { id: "crop", type: "crop", data: cropData },
+    { id: "curves", type: "curves", data: { preset: "x" } },
+    { id: "render", type: "render", data: { lastUploadUrl: "https://cdn.example.com/rendered.png" } },
+    {
+      id: "mixer",
+      type: "mixer",
+      data: { mixerVersion: 2, stage: { width: 3000, height: 600 }, layers: [] },
+    },
+  ];
+  const edges = [
+    { source: "asset", target: "crop" },
+    { source: "crop", target: "curves" },
+    { source: "curves", target: "render" },
+    { source: "render", target: "mixer", targetHandle: "layer-in" },
+  ];
+  const expectedSource = {
+    kind: "image",
+    url: "https://cdn.example.com/original.jpg",
+    width: 1000,
+    height: 1000,
+    steps: [
+      { nodeId: "crop", type: "crop", params: cropData },
+      { nodeId: "curves", type: "curves", params: { preset: "x" } },
+    ],
+  };
+
+  it("feeds a render input with its pipeline and output size", () => {
+    const state = resolveMixerPreviewFromGraph({
+      nodeId: "mixer",
+      graph: buildGraphSnapshot(nodes, edges),
+    });
+
+    expect(state.layers?.[0]?.source).toEqual(expectedSource);
+  });
+
+  it("lets the layer-in source override a stale persisted stage", () => {
+    const state = resolveMixerPreviewFromGraph({
+      nodeId: "mixer",
+      graph: buildGraphSnapshot(nodes, edges),
+    });
+
+    expect(state.stage).toEqual({ width: 1000, height: 1000 });
+  });
+
+  it("keeps the persisted stage while nothing is connected to layer-in", () => {
+    const state = resolveMixerPreviewFromGraph({
+      nodeId: "mixer",
+      graph: buildGraphSnapshot(
+        [nodes[0]!, nodes[4]!],
+        [{ source: "asset", target: "mixer", targetHandle: "layer-in-2" }],
+      ),
+    });
+
+    expect(state.stage).toEqual({ width: 3000, height: 600 });
+  });
+
+  it("gives render and export the same layer source and stage", () => {
+    const input = resolveRenderPreviewInputFromGraph({
+      nodeId: "export",
+      graph: buildGraphSnapshot(
+        [...nodes, { id: "export", type: "render", data: {} }],
+        [...edges, { source: "mixer", target: "export" }],
+      ),
+    });
+
+    expect(input.sourceComposition?.stage).toEqual({ width: 1000, height: 1000 });
+    expect(input.sourceComposition?.layers?.[0]?.source).toEqual(expectedSource);
   });
 });
