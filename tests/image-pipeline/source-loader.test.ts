@@ -64,6 +64,32 @@ describe("loadSourceBitmap", () => {
     expect(createImageBitmap).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    {
+      name: "upgrades stored http URLs on an https page",
+      pageOrigin: "https://app.lemonspace.io",
+      sourceUrl: "http://img.b2bpic.net/free-photo/asset.jpg",
+      fetchedUrl: "https://img.b2bpic.net/free-photo/asset.jpg",
+    },
+    {
+      name: "keeps http URLs on an http page for local development",
+      pageOrigin: "http://localhost:3000",
+      sourceUrl: "http://127.0.0.1:3210/api/storage/asset",
+      fetchedUrl: "http://127.0.0.1:3210/api/storage/asset",
+    },
+  ])("$name", async ({ pageOrigin, sourceUrl, fetchedUrl }) => {
+    vi.stubGlobal("location", { origin: pageOrigin });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, status: 200, blob: vi.fn().mockResolvedValue(blob) }),
+    );
+
+    const { loadSourceBitmap } = await importSubject();
+
+    await expect(loadSourceBitmap(sourceUrl)).resolves.toBe(bitmap);
+    expect(fetch).toHaveBeenCalledWith(fetchedUrl);
+  });
+
   it("does not start fetch/decode work or cache when the signal is already aborted", async () => {
     const response = {
       ok: true,
