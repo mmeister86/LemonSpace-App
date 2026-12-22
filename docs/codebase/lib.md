@@ -17,6 +17,7 @@
 | `lib/canvas-connection-policy.ts` | Erlaubte/ungültige Edge-Regeln inklusive Video-, Agent-, Mixer- und Adjustment-Regeln. |
 | `lib/canvas-node-favorite.ts` | Preserve/restore von Node-Favoriten bei Updates. |
 | `lib/canvas-rich-text.ts` | EditorJS/Rich-Text Normalisierung und Sanitizing. |
+| `lib/canvas-repeating-input-handles.ts` | Endliche, mitwachsende Input-Handles (KI-Bild-Referenzen, KI-Text-Draft/Instruction, Prompt-Text, Agent-Kontext, Mixer-Layer): Handle-IDs, sichtbare Slots und rein darstellungsseitige Slot-Zuordnung bestehender Edges (persistierte Legacy-Handles wie `image-in` bleiben gültig). |
 
 ## Canvas Persistence und Sync Queue
 
@@ -37,6 +38,8 @@
 | `lib/canvas-render-preview.ts` | Graph Traversal und Pipeline Collection für Render-/Crop-Previews. |
 | `lib/canvas-mixer-preview.ts` | Auflösung von Mixer-Kompositionen für Preview/Compare/Render. |
 | `lib/canvas-mixer-normalization.ts` | Normalisierung von Mixer-Daten. |
+| `lib/canvas-mixer-stage.ts` | Pure Mixer-V2-Stage-Helfer: bestimmt aus dem Base-Layer/Graph die Kompositionsgröße (inkl. Fallback-Größe) und leitet daraus die Mixer-Node-Größe ab, damit Preview, Render und Node-UI übereinstimmen. |
+| `lib/canvas-preview-quality.ts` | Zoom-/DPR-abhängige Preview-Qualitätsstufen (`low`/`medium`/`high`), zugehörige Pipeline-Breiten (auch für Mixer-Render-Previews) und Auswahl zwischen Preview- und Full-URL. |
 | `lib/mixer-crop-layout.ts` | Crop-/Layout-Berechnungen für Mixer Overlay. |
 | `lib/image-pipeline/adjustment-types.ts` | Typen für Adjustment Operationen. |
 | `lib/image-pipeline/contracts.ts` | Gemeinsame Contracts für Pipeline-Aufrufe. |
@@ -46,6 +49,7 @@
 | `lib/image-pipeline/source-loader.ts` | Source Image Loading. |
 | `lib/image-pipeline/preview-renderer.ts` | Preview-Rendering. |
 | `lib/image-pipeline/crop-node-data.ts` | Crop Node Datenvalidierung/-Normalisierung. |
+| `lib/image-pipeline/mask-node-data.ts` | Datenvertrag und Defaults der Mask Node (Brush, Linear-/Radial-Gradient, Luminosity-/Color-Range), geteilt von UI, Graph-Auflösung und Render-Backends. |
 | `lib/image-pipeline/geometry-transform.ts` | Geometrie-Transformationen. |
 | `lib/image-pipeline/histogram.ts` | Histogramm-Berechnung. |
 | `lib/image-pipeline/histogram-plot.ts` | Histogramm-Plotdaten. |
@@ -65,9 +69,13 @@
 
 ## Agent Runtime und Prompt Contracts
 
+Aktiv registriert ist derzeit nur der Instagram Post Agent (`instagram-post-agent`, Harness `instagram-post`).
+
 | Datei | Verantwortung |
 |-------|---------------|
 | `lib/agent-definitions.ts` | Strukturelle Agent Registry und Runtime-Metadaten. |
+| `lib/agent-harness.ts` | Generischer Tool-Calling-Loop (`runAgentHarnessLoop`): ruft das Modell rundenweise, validiert Tool-Namen/JSON-Argumente, führt Tools aus und meldet Tool-Call-Traces; genutzt von `convex/agents.ts`, `convex/agent_instagram_harness.ts` und `convex/openrouter.ts`. |
+| `lib/instagram-post-mockup.ts` | Pure Auflösung der Instagram-Mockup-Preview aus Canvas-Graph-Bindings: Target-Handles (`visual-in`, `caption-in`, `hashtags-in`, `cta-in`, `alt-text-in`, `visual-prompt-in`), Hashtag-Normalisierung und Rückfall auf gespeicherte Snapshot-Werte, wenn kein Input gebunden ist; geteilt von Mockup-Node und Instagram-Harness. |
 | `lib/agent-models.ts` | Agent Modell Registry mit Tier-/Credit-Metadaten. |
 | `lib/agent-templates.ts` | UI-Projektion aus Agent Definitions. |
 | `lib/agent-prompting.ts` | Pure Analyze-/Execute-Prompt Builder. |
@@ -76,7 +84,19 @@
 | `lib/agent-run-contract-brief.ts` | Brief-/Clarification-Normalisierung. |
 | `lib/agent-run-contract-plan.ts` | Execution-Plan-Normalisierung. |
 | `lib/agent-run-contract-output.ts` | Strukturierte Output-Normalisierung. |
-| `lib/generated/agent-doc-segments.ts` | Generiert aus `components/agents/*.md`; nicht manuell editieren. |
+| `lib/generated/agent-doc-segments.ts` | Generiert aus den in `lib/agent-definitions.ts` registrierten Agent-Markdowns (`docs.markdownPath`, aktuell nur `components/agents/instagram-post-agent.md`); nicht manuell editieren. |
+
+## AI Streaming und Run-Historie
+
+| Datei | Verantwortung |
+|-------|---------------|
+| `lib/ai-image-references.ts` | Gemeinsamer Vertrag für KI-Bild-Referenzen: max. 6 Referenzen, erlaubte Quelltypen (`image`, `asset`, `ai-image`, `render`) und Prompt-Präambel für nummerierte Referenzbilder. |
+| `lib/ai-run-history.ts` | Typen und begrenzte/normalisierte Helfer für nutzersichtbaren AI-Run-Fortschritt (Phasen, Run-Events, Tool-Call-Traces) – operative Schritte, kein privates Modell-Reasoning. |
+| `lib/ai-stream/stream-protocol.ts` | Request-Typen und Parser für die Next.js-Streaming-Routen `app/api/ai-stream/text` und `app/api/ai-stream/agent` (inkl. visueller Referenzen). |
+| `lib/ai-stream/text-messages.ts` | Baut die AI-SDK-`ModelMessage`s für KI-Text-Streams aus Instruction, Draft und Bildreferenzen (`context`- vs. `describe`-Modus). |
+| `lib/ai-stream/system-instructions.ts` | Trennt System-Messages in den Top-Level-`instructions`-Parameter des AI SDK ab, statt sie in `messages` zu belassen. |
+| `lib/ai-stream/openrouter-provider.ts` | Server-only OpenRouter-Provider für das AI SDK (`@openrouter/ai-sdk-provider`); benötigt `OPENROUTER_API_KEY` in der Next.js-Server-Umgebung (nicht in Convex). |
+| `lib/ai-stream/local-node-streams.ts` | Clientseitiger In-Memory-Store für laufende Node-Streams (Text-Chunks, Run-Events, Tool-Calls, Fehler) mit Subscribe/Snapshot-API für Text- und Agent-Nodes. |
 
 ## Modell- und Produktregistries
 
@@ -98,7 +118,7 @@
 | `lib/auth-server.ts` | Server-Helper für Auth User und Convex Token. |
 | `lib/auth-client.ts` | Clientseitiger `authClient`. |
 | `lib/redis.ts` | Redis Client Initialisierung. |
-| `lib/rate-limit.ts` | Redis-backed Rate Limiting Utilities. |
+| `lib/rate-limit.ts` | Redis-backed Rate Limiting mit benannten Policies (`auth:*`, `pexels-video:get`, `ai-stream:text`, `ai-stream:agent`), User-/IP-Identität und 429-Response-Helfer; server-only. |
 | `lib/toast.ts` | Toast Utility Wrapper. |
 | `lib/toast-messages.ts` | Typisierte Toast Messages und Delete-Block-Reasons. |
 | `lib/ai-errors.ts` | Frontend-nahe AI Error-Kategorisierung und UX-Messages. |
@@ -113,13 +133,21 @@
 | `lib/image-formats.ts` | Aspect Ratios und Node-Chrome/Format-Konstanten. |
 | `lib/utils.ts` | Allgemeine Utilities, insbesondere `cn()` via `clsx` + `tailwind-merge`. |
 
+## Onboarding
+
+| Datei | Verantwortung |
+|-------|---------------|
+| `lib/onboarding/storage.ts` | Client-only Onboarding-State (Tour-Status für `dashboardTour`/`canvasTour`, Milestones) pro User in localStorage inkl. Merge-Logik und „pending canvas tour“-Marker. |
+| `lib/onboarding/tours.tsx` | Statische `nextstepjs`-Tour-Definitionen (Schritte für Dashboard- und Canvas-Tour); reine Konfiguration, keine React-Komponente. |
+
 ## Sync-Pflichten
 
 - `lib/canvas-node-types.ts` ↔ `convex/node_type_validator.ts` ↔ Canvas Node Registry ↔ Tests.
 - `lib/canvas-connection-policy.ts` ↔ `components/canvas/use-canvas-connections.ts` ↔ `convex/edges.ts`.
-- `lib/ai-models.ts` ↔ `convex/openrouter.ts`.
+- `lib/ai-models.ts` ↔ `convex/openrouter.ts` (inkl. `supportsImageReferences`/`maxReferenceImages` ↔ `lib/ai-image-references.ts`).
 - `lib/ai-video-models.ts` ↔ `convex/freepik*` und `convex/ai_video_pipeline.ts`.
-- `components/agents/*.md` ↔ `scripts/compile-agent-docs.ts` ↔ `lib/generated/agent-doc-segments.ts` ↔ `convex/agents.ts`.
+- Agent-Markdown aus `lib/agent-definitions.ts` (`components/agents/instagram-post-agent.md`) ↔ `scripts/compile-agent-docs.ts` ↔ `lib/generated/agent-doc-segments.ts` ↔ `lib/agent-prompting.ts`/`convex/agents.ts`.
+- `lib/instagram-post-mockup.ts` (Target-Handles) ↔ `components/canvas/nodes/instagram-post-mockup-node.tsx` ↔ `convex/agent_instagram_harness.ts`.
 
 ## Wartungshinweis
 

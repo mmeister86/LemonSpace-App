@@ -2,7 +2,9 @@
 
 `components/canvas/` ist das Herz der App: eine React-Flow-basierte, bidirektional mit Convex synchronisierte visuelle Arbeitsfläche für Medien, KI-Generierung, Agenten, Transformationen und Layout.
 
-**Arbeitskontext:** [`components/canvas/CLAUDE.md`](../../components/canvas/CLAUDE.md). Die lokale Doku ist detailliert, aber einzelne neuere Split-Module sind dort nicht vollständig gelistet.
+**Stand:** 2026-12-22 (Codezustand Commit `18d05f5`, 2026-06-11)
+
+**Arbeitskontext:** [`components/canvas/CLAUDE.md`](../../components/canvas/CLAUDE.md). Die lokale Doku ist detailliert und führt Node-Taxonomie, Policies und Kernmodule; die vollständige Dateiliste steht hier.
 
 ## Architekturfluss
 
@@ -23,7 +25,11 @@ app/(app)/canvas/[canvasId]/page.tsx
 | `components/canvas/canvas.tsx` | Zentrale Orchestrierung: React Flow, Convex-Daten, Provider, Mutations, Event Wiring, Panels. |
 | `components/canvas/canvas-shell.tsx` | Client-Layout für Sidebar/Main, Resizing, Auto-Collapse und Rail Mode. |
 | `components/canvas/canvas-sidebar.tsx` | Node-Palette und Sidebar-UI. |
-| `components/canvas/canvas-toolbar.tsx` | Toolbar für Select/Pan/Zoom, Canvas-Name und Credit-Anzeige. |
+| `components/canvas/canvas-toolbar.tsx` | Schwebende Toolbar: Node hinzufügen, Werkzeuge Auswahl/Hand/Schere, Auto-Layout-Menü (rechts/unten), Favoriten-Filter, Kommentar hinzufügen, Undo/Redo, Node-Suche, Canvas-Name und Credit-Anzeige. |
+| `components/canvas/canvas-zoom-controls.tsx` | `CanvasZoomSliderControls`: React-Flow-Panel mit Zoom-Slider, Zoom-In/-Out, „100 %" und Fit-View. |
+| `components/canvas/canvas-node-search.tsx` | Node-Suche (`CanvasNodeSearchButton`) über Label/Datenfelder; fokussiert und selektiert den gewählten Node per `fitView`. |
+| `components/canvas/collapsed-node-edit-drawer.tsx` | Seiten-Drawer, der persistierte editierbare Daten eingeklappter Nodes bearbeitbar macht, ohne die volle Node-Chrome zu mounten. |
+| `components/canvas/collapsed-node-drawer-toolbar-context.tsx` | Kleiner Context für die aktive Toolbar-Node-ID zwischen Collapsed-Drawer und `BaseNodeWrapper`. |
 | `components/canvas/canvas-app-menu.tsx` | App-Menü für Rename, Delete, Theme und Canvas-Aktionen. |
 | `components/canvas/canvas-user-menu.tsx` | User-/Account-Menü im Canvas-Kontext. |
 | `components/canvas/canvas-command-palette.tsx` | Cmd+K Palette für Node-/Canvas-Aktionen. |
@@ -39,6 +45,7 @@ app/(app)/canvas/[canvasId]/page.tsx
 | Datei | Verantwortung |
 |-------|---------------|
 | `components/canvas/canvas-handle.tsx` | Gemeinsamer Wrapper um React-Flow Handles mit LemonSpace-Datenattributen, Glow und Magnet-Zuständen. |
+| `components/canvas/repeating-input-handles.tsx` | Rendert dynamische, progressiv wachsende Input-Handles (z. B. Mixer `layer-in`…`layer-in-8`, Prompt-, Agent-, AI-Text-Inputs) auf Basis von `lib/canvas-repeating-input-handles.ts`; ruft `useUpdateNodeInternals` bei Änderungen. |
 | `components/canvas/custom-connection-line.tsx` | Custom Connection Line während Connect-/Reconnect-Drags. |
 | `components/canvas/canvas-connection-drop-menu.tsx` | Kontextmenü beim Loslassen einer Verbindung ohne Ziel. |
 | `components/canvas/canvas-connection-drop-menu-actions.ts` | Pure Actions für Drop-Menü-Entscheidungen. |
@@ -82,6 +89,8 @@ app/(app)/canvas/[canvasId]/page.tsx
 | `components/canvas/canvas-scissors.ts` | Scherenmodus für Edge-Cut per Tastatur/Pointer. |
 | `components/canvas/canvas-node-change-helpers.ts` | Transformation von Node-Dimensionen und lokalen Änderungen. |
 | `components/canvas/canvas-node-resize-persistence.ts` | Persistiert Node-Resize-Ergebnisse. |
+| `components/canvas/canvas-node-size-helpers.ts` | Pure Sizing-Helfer: Resize-Configs pro Node-Typ, statische/inhaltsabhängige Mindestgrößen, Clamp/Grow auf Minimum. |
+| `components/canvas/canvas-dagre-layout.ts` | Pure Dagre-Auto-Layout (`computeCanvasDagreLayout`, Richtung `LR`/`TB`), isoliert von React-Flow-State, Sync und History. |
 | `components/canvas/canvas-node-parent-changes.ts` | Parent-Change-Aufbereitung für Gruppen/Frames. |
 | `components/canvas/canvas-node-group-drop-target.ts` | Drop Target Detection für Gruppen/Frames. |
 | `components/canvas/use-canvas-grouping-mutations.ts` | Gruppierungs-/Ungrouping-Mutations. |
@@ -92,6 +101,8 @@ app/(app)/canvas/[canvasId]/page.tsx
 | `components/canvas/canvas-favorites-visibility.ts` | Persistenz/Sichtbarkeit von Node-Favoriten. |
 | `components/canvas/canvas-generation-failures.ts` | Error Tracking und Toast-Schwellen für AI-Generierungen. |
 | `components/canvas/canvas-media-utils.ts` | Media-Helfer wie Dimensionsermittlung. |
+| `components/canvas/use-zoom-aware-preview-quality.ts` | Hooks `useZoomAwarePreviewQuality`/`useZoomAwarePreviewUrl`: wählen je nach Viewport-Zoom Preview- oder Full-Quality-Quellen (nur Canvas-Darstellung, kein Einfluss auf Render/Upload). |
+| `components/canvas/canvas-debug.ts` | Development-only Canvas-Diagnose-Logging (`logCanvasDebug`), schließt `group`/`comment`/`note` aus. |
 | `components/canvas/frame-jpeg-export.ts` | Clientseitiger Frame-JPEG-Export via DOM Screenshot. |
 | `components/canvas/canvas-helpers.ts` | Breite Utility-Schicht: Optimistic IDs, Node Merge, Compare Resolution, Edge/Hit Helpers. |
 | `components/canvas/node-types.ts` | React-Flow Node-Type Registry. |
@@ -102,9 +113,13 @@ app/(app)/canvas/[canvasId]/page.tsx
 
 | Datei | Verantwortung |
 |-------|---------------|
-| `components/canvas/nodes/base-node-wrapper.tsx` | Gemeinsame Node-Chrome, Status, Handles und Aktionen. |
+| `components/canvas/nodes/base-node-wrapper.tsx` | Gemeinsame Node-Chrome, Status, Resize-Controls, Collapsed-Darstellung und Action-Row. |
+| `components/canvas/nodes/node-action-row.tsx` | Node-Aktionsleiste (floating oder im Drawer): Collapse/Expand, Bypass-Toggle (Aus-/Einblenden), Favorit, Duplizieren, Löschen plus node-spezifische Aktionen. |
 | `components/canvas/nodes/node-error-boundary.tsx` | Node-level Error Boundary. |
 | `components/canvas/nodes/use-node-local-data.ts` | Lokaler optimistischer Node-Data-State. |
+| `components/canvas/nodes/canvas-ai-model-selector.tsx` | Canvas-Adapter für den geteilten AI-Model-Selector (Bild, Video, AI-Text, Agent); Modell-Registries bleiben Source of Truth. |
+| `components/canvas/nodes/media-backlight.tsx` | `MediaBacklight`: optionaler geblurrter Halo aus dem Medieninhalt selbst (mit leichtem Teal-Schatten) hinter Medien-Previews. |
+| `components/canvas/nodes/transparency-background.ts` | Geteilter Schachbrett-Style (`TRANSPARENCY_CHECKERBOARD_STYLE`) für transparente Previews. |
 
 ### Source- und Media-Nodes
 
@@ -132,6 +147,8 @@ app/(app)/canvas/[canvasId]/page.tsx
 | `components/canvas/nodes/ai-text-output-node.tsx` | Strukturierte AI-Text-Ausgabe. |
 | `components/canvas/nodes/agent-node.tsx` | Agent-Orchestrierungsnode. |
 | `components/canvas/nodes/agent-output-node.tsx` | Persistierte strukturierte Agent-Outputs. |
+| `components/canvas/nodes/instagram-post-mockup-node.tsx` | Abgeleitete Instagram-Post-Vorschau aus Graph-Bindings (Visual, Caption, Hashtags, CTA, Alt-Text, Visual-Prompt; Render-/Crop-Live-Preview) inkl. reiner Demo-„Senden"-Simulation ohne Serveraufruf. |
+| `components/canvas/nodes/render-reference-materialization.ts` | Lädt die aktuelle Render-Preview in Convex Storage hoch, damit Prompt-/AI-Text-Runs exakt den sichtbaren Render-Zustand als Referenz nutzen. |
 
 ### Layout, Compare und Control
 
@@ -141,14 +158,17 @@ app/(app)/canvas/[canvasId]/page.tsx
 | `components/canvas/nodes/frame-node.tsx` | Frame/Artboard Node mit Exportdimensionen. |
 | `components/canvas/nodes/compare-node.tsx` | Vergleichsnode mit Slider/Handles. |
 | `components/canvas/nodes/compare-surface.tsx` | Vergleichsoberfläche und Preview-Rendering. |
-| `components/canvas/nodes/mixer-node.tsx` | 2-Layer Mixer Node. |
+| `components/canvas/nodes/comment-node.tsx` | Kommentar-Node mit Offen/Erledigt-Status, Antworten und Löschen von Replies. |
+| `components/canvas/nodes/comment-node-data.ts` | Datenvertrag und Normalisierung für Comment Nodes (Text-/Mention-Tokens, Replies, `resolved`). |
+| `components/canvas/nodes/mixer-node.tsx` | Mixer V2 („Merge layers"): bis zu acht Layer-Inputs (`layer-in`…`layer-in-8`) mit Fabric-Editor und Layer-Controls; Legacy-Modus `base`/`overlay` bleibt unterstützt. |
+| `components/canvas/nodes/mixer-fabric-editor.tsx` | FabricJS-basierte Editor-Oberfläche für Mixer-V2-Layer (zoom-aware Retina-Skalierung, Layer-Transform); persistiertes Layer-Modell bleibt Fabric-frei. |
 | `components/canvas/nodes/mixer-types.ts` | Mixer-spezifische Typen. |
-| `components/canvas/nodes/mixer-preview.tsx` | DOM/CSS Mixer Preview. |
-| `components/canvas/nodes/mixer-controls.tsx` | Mixer Controls. |
-| `components/canvas/nodes/mixer-overlay-resize-handles.tsx` | Resize Handles für Overlay Frame. |
+| `components/canvas/nodes/mixer-preview.tsx` | DOM/CSS Mixer Preview für den Legacy-Modus `base`/`overlay`. |
+| `components/canvas/nodes/mixer-controls.tsx` | Mixer Controls für den Legacy-Modus. |
+| `components/canvas/nodes/mixer-overlay-resize-handles.tsx` | Resize Handles für Overlay Frame (Legacy-Modus). |
 | `components/canvas/nodes/mixer-diagnostics.ts` | Diagnostics für Mixer-Zustände. |
 | `components/canvas/nodes/use-mixer-preview-size.ts` | Preview-Size-Hook. |
-| `components/canvas/nodes/use-mixer-interaction.ts` | Mixer Pointer-/Resize-/Framing-Interaktion. |
+| `components/canvas/nodes/use-mixer-interaction.ts` | Mixer Pointer-/Resize-/Framing-Interaktion (Legacy-Overlay). |
 
 ### Image Transform und Adjustments
 
@@ -159,8 +179,10 @@ app/(app)/canvas/[canvasId]/page.tsx
 | `components/canvas/nodes/image-transform-operation-config.ts` | Operation-Konfiguration für Transform-Nodes. |
 | `components/canvas/nodes/image-transform-operation-controls.tsx` | Operation Controls. |
 | `components/canvas/nodes/image-transform-preview-utils.ts` | Preview-Helfer für Transform-Nodes. |
-| `components/canvas/nodes/use-image-transform-runner.ts` | Startet/überwacht Transform-Jobs. |
-| `components/canvas/nodes/bg-remove-node.tsx` | Background Removal Node. |
+| `components/canvas/nodes/use-image-transform-runner.ts` | Startet/überwacht Transform-Jobs; legt Output-Nodes an (`bg-remove` → `bg-remove-output`, sonst `image`). |
+| `components/canvas/nodes/image-transform-input-materialization.ts` | Materialisiert die Input-Pipeline eines Transform-Nodes nach Convex Storage, damit Remote-Provider exakt den im Canvas sichtbaren Bildzustand erhalten. |
+| `components/canvas/nodes/bg-remove-node.tsx` | Background Removal Node (Steuernode; Reruns laufen hierüber). |
+| `components/canvas/nodes/bg-remove-output-node.tsx` | System-Output-Node für Freepik Background Removal: bildartig, zoom-aware Preview, nicht uploadbar. |
 | `components/canvas/nodes/upscale-node.tsx` | Upscale Node. |
 | `components/canvas/nodes/style-transfer-node.tsx` | Style Transfer Node. |
 | `components/canvas/nodes/face-restore-node.tsx` | Face Restore Node. |
@@ -174,6 +196,7 @@ app/(app)/canvas/[canvasId]/page.tsx
 | `components/canvas/nodes/color-adjust-node.tsx` | Color Adjustment Node. |
 | `components/canvas/nodes/light-adjust-node.tsx` | Light Adjustment Node. |
 | `components/canvas/nodes/detail-adjust-node.tsx` | Detail Adjustment Node. |
+| `components/canvas/nodes/mask-node.tsx` | Mask Node (Kategorie image-edit) mit Modi Brush, Linear-/Radial-Gradient, Luminosity- und Color-Range; Datenvertrag in `lib/image-pipeline/mask-node-data.ts`, Persistenz über die Sync-Queue. |
 
 ### Render Node
 
@@ -187,7 +210,7 @@ app/(app)/canvas/[canvasId]/page.tsx
 
 ## Canvas Tests
 
-`components/canvas/__tests__/` enthält komponentennahe Tests für Sidebar, Toolbar, Handles, Connection Drop Menus, Reconciliation, Grouping, Mixer, Nodes und Hook-Verhalten. Die ausführliche Testlandkarte steht in [`tests.md`](tests.md).
+`components/canvas/__tests__/` enthält komponentennahe Tests für Sidebar, Toolbar, Handles, Connection Drop Menus, Reconciliation, Grouping, Mixer, Nodes und Hook-Verhalten, inzwischen auch für Dagre-Layout, Node-Suche, Zoom-Controls, Collapsed-Edit-Drawer, Media-Backlight sowie Comment-, Crop- und Render-Nodes. Die ausführliche Testlandkarte steht in [`tests.md`](tests.md).
 
 ## Wartungshinweise
 
@@ -195,3 +218,5 @@ app/(app)/canvas/[canvasId]/page.tsx
 - `CanvasPresetsProvider` ist die zentrale Quelle für Adjustment Presets; Adjustment Nodes dürfen keine eigenen `presets.list` Queries feuern.
 - Connection-Verhalten muss mit `lib/canvas-connection-policy.ts` und Convex `edges.ts` synchron bleiben.
 - Optimistic IDs und Queue-Replay müssen über `lib/canvas-op-queue.ts` und die Canvas-Sync-Module konsistent bleiben.
+- Progressive Input-Handles (Mixer, Prompt, Agent, AI-Text) werden zentral in `lib/canvas-repeating-input-handles.ts` konfiguriert und über `repeating-input-handles.tsx` gerendert; Slot-Limits müssen mit der Connection-Policy übereinstimmen.
+- Zoom-aware Previews (`use-zoom-aware-preview-quality.ts`, Mixer-Fabric-Editor) betreffen nur die Canvas-Darstellung, nie Render-Bake oder Storage-Uploads.

@@ -53,6 +53,10 @@ app/(app)/canvas/[canvasId]/page.tsx
 | `use-canvas-local-snapshot-persistence.ts` | Hook für lokale Snapshot-Persistierung (Auto-Save, Recovery) |
 | `use-canvas-node-interactions.ts` | Hook für Node-Interaktionen (Drag, Resize, Select) |
 | `use-canvas-sync-engine.ts` | Hook für die Sync-Engine (Op-Queue-Verarbeitung, Online/Offline) |
+| `canvas-dagre-layout.ts` | Dagre-Auto-Layout (LR/TB) für den Canvas |
+| `canvas-node-size-helpers.ts` | Resize-Configs, Mindestgrößen und Size-Pins für Nodes |
+| `use-zoom-aware-preview-quality.ts` | Zoom-abhängige Preview-Qualität (nur Canvas-Darstellung) |
+| `repeating-input-handles.tsx` | Progressive Input-Handles (Config in `lib/canvas-repeating-input-handles.ts`) |
 
 ### Connection Magnetism (client-only)
 
@@ -89,14 +93,18 @@ Alle verfügbaren Node-Typen sind in `lib/canvas-node-catalog.ts` definiert:
 | `text` | 1 | ✅ | source | source (default), target (default) |
 | `video` | 2 | ✅ | source | source (default), target (default) |
 | `asset` | 2 | ✅ | source | source (default), target (default) |
+| `asset-video` | 2 | ✅ | source | source (default), target (default) |
 | `color` | 2 | 🔲 | source | 🔲 |
 | `ai-video` | 2 | ✅ (systemOutput) | source | source: `video-out`, target: `video-in` |
 | `bg-remove-output` | 2 | ✅ (systemOutput) | source | source/target (default) |
-| `prompt` | 1 | ✅ | ai-output | source: `prompt-out`, target: `image-in` |
+| `prompt` | 1 | ✅ | ai-output | source: `prompt-out`, progressive Targets (Bild-Referenzen + Text-Inputs, `lib/canvas-repeating-input-handles.ts`) |
+| `ai-image` | 1 | ✅ (Output, nicht im Katalog) | ai-output | source: `image-out`, target: `prompt-in` |
 | `video-prompt` | 1 | ✅ | ai-output | source: `video-prompt-out`, target: `video-prompt-in` |
-| `ai-text` | 2 | 🔲 (systemOutput) | ai-output | source: `text-out`, target: `text-in` |
+| `ai-text` | 2 | ✅ | ai-output | source: `ai-text-out`, progressive Targets fuer Instruktionen + Entwuerfe (`lib/canvas-repeating-input-handles.ts`) |
+| `ai-text-output` | 2 | ✅ (systemOutput) | ai-output | source: `ai-text-output-out`, target: `ai-text-output-in` |
 | `agent` | 2 | ✅ | agents | progressive targets: `agent-in`…`agent-in-8`, source (default) |
 | `agent-output` | 2 | ✅ (systemOutput) | agents | target: `agent-output-in` |
+| `instagram-post-mockup` | 2 | ✅ (systemOutput) | agents | targets: `caption-in`, `hashtags-in`, `cta-in`, `visual-in` (Bindings in `lib/instagram-post-mockup.ts`) |
 | `crop` | 2 | ✅ | transform | 🔲 |
 | `bg-remove` | 2 | ✅ | transform | source/target (default); erzeugt `bg-remove-output` |
 | `upscale` | 2 | ✅ | transform | source/target (default) |
@@ -107,6 +115,7 @@ Alle verfügbaren Node-Typen sind in `lib/canvas-node-catalog.ts` definiert:
 | `color-adjust` | 2 | ✅ | image-edit | Preset-basiert |
 | `light-adjust` | 2 | ✅ | image-edit | Preset-basiert |
 | `detail-adjust` | 2 | ✅ | image-edit | Preset-basiert |
+| `mask` | 2 | ✅ | image-edit | source: `mask-out`, target: `image-in` |
 | `render` | 2 | ✅ | image-edit | 🔲 |
 | `splitter` | 2 | 🔲 | control | 🔲 |
 | `loop` | 2 | 🔲 | control | 🔲 |
@@ -117,12 +126,12 @@ Alle verfügbaren Node-Typen sind in `lib/canvas-node-catalog.ts` definiert:
 | `note` | 1 | ✅ | layout | source (default), target (default) |
 | `text-overlay` | 2 | 🔲 | layout | 🔲 |
 | `compare` | 1 | ✅ | layout | source: `compare-out`, targets: `left`, `right` |
-| `comment` | 3 | 🔲 | layout | 🔲 |
+| `comment` | 3 | ✅ | layout | keine Handles (Toolbar „Kommentar hinzufügen“) |
 | `presentation` | 3 | 🔲 | layout | 🔲 |
 
-> `implemented: false` (🔲) bedeutet Phase-2/3 Node, der noch nicht implementiert ist. **Hinweis:** Phase-2/3 Nodes müssen im Schema (`convex/node_type_validator.ts`) vordeklariert werden, damit das System nicht bei jeder Phasenübergang neu migriert werden muss. Die UI filtert Nodes nach Phase.
+> `implemented` wird in `lib/canvas-node-catalog.ts` aus der Registrierung in `node-types.ts` abgeleitet. `implemented: false` (🔲) bedeutet Phase-2/3 Node, der noch nicht implementiert ist. **Hinweis:** Phase-2/3 Nodes müssen im Schema (`convex/node_type_validator.ts`) vordeklariert werden, damit das System nicht bei jeder Phasenübergang neu migriert werden muss. Die UI filtert Nodes nach Phase.
 
-**SystemOutput Nodes** (`ai-video`, `ai-text`, `agent-output`, `bg-remove-output`): Wird typischerweise vom KI-/Transform-System erzeugt — nicht aus Palette/DnD anlegbar. `ai-video` wird automatisch durch `createNodeConnectedFromSource` beim Klick auf "Video generieren" erzeugt; `bg-remove-output` analog beim Ausfuehren von `bg-remove`.
+**SystemOutput Nodes** (`systemOutput: true` im Katalog: `ai-video`, `bg-remove-output`, `ai-text-output`, `agent-output`, `instagram-post-mockup`; `ai-image` ist gar nicht im Katalog und entsteht nur über `prompt`): Wird typischerweise vom KI-/Transform-System erzeugt — nicht aus Palette/DnD anlegbar. `ai-video` wird automatisch durch `createNodeConnectedFromSource` beim Klick auf "Video generieren" erzeugt; `bg-remove-output` analog beim Ausfuehren von `bg-remove`.
 
 ---
 
@@ -256,7 +265,10 @@ Im **Light Mode** wird der eigentliche Edge-`stroke` ebenfalls aus dieser Akzent
 | Datei | Zweck |
 |-------|-------|
 | `canvas-shell.tsx` | Client-Layout-Wrapper für Sidebar/Main inkl. Resizing, Auto-Collapse und Rail-Mode-Umschaltung |
-| `canvas-toolbar.tsx` | Werkzeug-Leiste (Select, Pan, Zoom-Controls) inkl. Canvas-Name im rechten Cluster neben Credits |
+| `canvas-toolbar.tsx` | Werkzeug-Leiste (Auswahl/Hand/Schere, Node hinzufügen, Auto-Layout, Favoriten-Filter, Kommentar, Undo/Redo, Node-Suche) inkl. Canvas-Name im rechten Cluster neben Credits |
+| `canvas-zoom-controls.tsx` | Zoom-Slider-Panel (Zoom liegt nicht mehr in der Toolbar) |
+| `canvas-node-search.tsx` | Node-Suche im Canvas |
+| `collapsed-node-edit-drawer.tsx` | Edit-Drawer fuer eingeklappte Nodes |
 | `canvas-app-menu.tsx` | App-Menü oben rechts (Umbenennen, Löschen, Theme) |
 | `canvas-sidebar.tsx` | Node-Palette links; zeigt im Full-Mode das LemonSpace-Wordmark, im Rail-Mode einen kompakten Header und vor dem User-Menü einen visuellen Bottom-Fade |
 | `canvas-command-palette.tsx` | Cmd+K Command Palette |

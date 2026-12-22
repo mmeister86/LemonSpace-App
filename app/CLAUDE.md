@@ -23,6 +23,8 @@ app/
 │   └── sign-up/
 ├── api/
 │   ├── auth/[...all]/            ← Better Auth API Handler
+│   ├── ai-stream/text/           ← AI-SDK-Streaming für KI-Text-Nodes
+│   ├── ai-stream/agent/          ← AI-SDK-Streaming für Agent-Runs
 │   └── pexels-video/             ← Pexels Video Proxy
 └── dashboard/                    ← Dashboard nach Login
     └── usage/                    ← Verbrauch & Aktivitäten Detailseite
@@ -81,6 +83,9 @@ Server Component. Initialisiert:
 
 - `api/auth/[...all]` — Better Auth catch-all Handler. Nicht anfassen ohne Better Auth Docs zu lesen.
 - `api/pexels-video` — Server-seitiger Proxy für Pexels-Video-Anfragen (API-Key bleibt serverseitig).
+- `api/ai-stream/text` — Streamt KI-Text über AI SDK (`streamText`, OpenRouter-Provider aus `lib/ai-stream/`). Vorbereitung (Auth, Credits, visuelle Referenzen) via `api.ai.prepareTextStream`, Abschluss via `finalizeTextStreamSuccess`/`finalizeTextStreamFailure`.
+- `api/ai-stream/agent` — Plant via `api.agents.prepareAgentStream` den dauerhaften Tool-Harness-Lauf und streamt eine Live-Zusammenfassung, die `finalizeAgentStreamSummary` zurückschreibt.
+- **Rate Limiting:** Alle API-Routen rufen `applyRateLimit` aus `lib/rate-limit.ts` auf (Redis, Policies `auth`, `pexels`, `ai-stream:text`, `ai-stream:agent`). Identität = `user.userId ?? user._id`, sonst Client-IP.
 
 ---
 

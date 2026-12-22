@@ -6,13 +6,13 @@ Diese Seite trennt manuell gepflegte Projektkonfiguration von generierten, insta
 
 | Datei | Verantwortung |
 |-------|---------------|
-| `package.json` | Projekt-Metadaten, Scripts (`dev`, `build`, `lint`, `test`) und Dependencies: Next 16.2.1, React 19.2.4, Convex, Better Auth, Sentry, Tailwind v4, Vitest. |
+| `package.json` | Projekt-Metadaten, Scripts (`dev`, `dev:strict`, `build`, `start`, `lint`, `test`, `test:watch`) und Dependencies: Next 16.2.1, React 19.2.4, Convex, Better Auth, Sentry, Tailwind v4, Vitest, `ioredis` (Rate Limiting); AI SDK `ai` + `@openrouter/ai-sdk-provider` (Next.js-Streaming-Routen `app/api/ai-stream/*`), `fabric` (Mixer-Layer-Editor), `@dagrejs/dagre` (Canvas Auto-Layout), `nextstepjs` (Onboarding-Touren), `motion` (Kibo-UI Comparison). |
 | `pnpm-lock.yaml` | Lockfile; automatisch durch pnpm gepflegt. |
-| `next.config.ts` | Next Config mit `next-intl`, Sentry Wrapper, Turbopack Root, dev-only StrictMode-Suppression, Remote Image Patterns. |
-| `tsconfig.json` | Strict TypeScript, Bundler Module Resolution, `@/*` Alias, `.next/types` Include. |
+| `next.config.ts` | Next Config mit `next-intl`, Sentry Wrapper (Org/Project fest auf `lemonspace`), Turbopack Root, dev-only StrictMode-Suppression, Remote Image Patterns. |
+| `tsconfig.json` | Strict TypeScript, Bundler Module Resolution, `@/*` Alias, Includes für `.next/types` und `.next/dev/types`. |
 | `eslint.config.mjs` | Next Core Web Vitals + TypeScript ESLint Flat Config; ignoriert Build-/Generated-Artefakte. |
 | `postcss.config.mjs` | Tailwind v4 PostCSS Plugin. |
-| `vitest.config.ts` | Vitest Setup, Node Environment, Alias-Konfiguration, Test-Includes. |
+| `vitest.config.ts` | Vitest Setup, Node Environment, `@`-Alias und explizite Include-Liste: `tests/**/*.test.ts` plus einzeln gelistete co-located Tests (u. a. `components/canvas/__tests__/`, `components/dashboard/__tests__/`, `components/onboarding/__tests__/`, `components/media/__tests__/`, `lib/onboarding/__tests__/storage.test.ts`). Neue co-located Tests müssen hier eingetragen werden. |
 | `components.json` | ShadCN-Konfiguration, Aliases und Registries. |
 | `routing.ts` | Next-intl Routing; auch in [`app-routing.md`](app-routing.md) dokumentiert. |
 | `instrumentation.ts` | Server/Edge Sentry Instrumentation Loader. |
@@ -40,7 +40,7 @@ Diese Seite trennt manuell gepflegte Projektkonfiguration von generierten, insta
 |------|---------------|
 | `.backlog/config.yml` | Backlog.md Projektkonfiguration, Status-Spalten und Remote-Operationen. |
 | `.backlog/tasks/` | Task-Dateien. Für diese Dokumentation relevant: `task-028 - Document-codebase-files.md`. |
-| `.backlog/completed/`, `.backlog/archive/`, `.backlog/drafts/`, `.backlog/decisions/`, `.backlog/docs/`, `.backlog/milestones/` | Backlog.md Projektmanagementbereiche. |
+| `.backlog/archive/`, `.backlog/drafts/`, `.backlog/decisions/`, `.backlog/docs/`, `.backlog/milestones/` | Backlog.md Projektmanagementbereiche. |
 
 ## Generiert, installiert, geheim oder Build-/Cache-bezogen
 
@@ -58,7 +58,7 @@ Diese Pfade sollen nicht manuell dokumentiert oder editiert werden:
 | `.DS_Store` | macOS Metadaten. |
 | `.cursor/` | Editor-/Tooling-Kontext, nicht App-Runtime. |
 | `.worktrees/` | Lokale Git-Worktrees, ignoriert. |
-| `lib/generated/agent-doc-segments.ts` | Generiert durch `scripts/compile-agent-docs.ts`; als Artefakt dokumentiert, nicht manuell editieren. |
+| `lib/generated/agent-doc-segments.ts` | Generiert durch `scripts/compile-agent-docs.ts` (aktuell nur Segmente für `instagram-post-agent`); als Artefakt dokumentiert, nicht manuell editieren. |
 
 ## Standard Next.js vs projekt-spezifisch
 

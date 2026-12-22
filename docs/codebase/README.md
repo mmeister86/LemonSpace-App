@@ -2,8 +2,8 @@
 
 Diese Dokumentation erklärt die Dateien, die die LemonSpace-Webapp ausmachen. Sie ist als **hybride Bereichsdokumentation** aufgebaut: kritische Subsysteme sind detailliert dokumentiert, einfache UI-/Test-/Config-Bereiche kompakter.
 
-**Backlog:** TASK-028 — Document codebase files  
-**Stand:** 2026-04-28
+**Backlog:** TASK-028 — Document codebase files (Erstfassung 2026-04-28) · TASK-093 — Refresh docs/codebase for state as of June 2026  
+**Stand:** 2026-12-22 (Code-Stand Commit `18d05f5`, 2026-06-11)
 
 ## Navigationsindex
 
@@ -61,7 +61,7 @@ Vor Codeänderungen gelten weiterhin die lokalen Agent-/Bereichsanweisungen als 
 - [`components/billing/CLAUDE.md`](../../components/billing/CLAUDE.md)
 - [`components/agents/CLAUDE.md`](../../components/agents/CLAUDE.md)
 
-Hinweis: Einige dieser Bereichsdokumente sind leicht veraltet. Diese Codebase-Dokumentation nennt die wichtigsten Abweichungen in den jeweiligen Bereichsseiten.
+Hinweis: Die Bereichs-`CLAUDE.md`-Dateien können dem Code stellenweise hinterherhinken. Bei Abweichungen gilt der Code; die Bereichsseiten dieser Codebase-Dokumentation nennen bekannte Unterschiede.
 
 ## Wichtige Querschnittsregeln
 

@@ -1,8 +1,8 @@
 # Tests
 
-Die Testlandschaft ist Vitest-basiert und deckt pure Libraries, Convex-Helfer, Canvas-Hooks/-Komponenten, Image Pipeline und Agent Runtime ab.
+Die Testlandschaft ist Vitest-basiert und deckt pure Libraries, Convex-Helfer, Canvas-Hooks/-Komponenten, Image Pipeline, AI-Streaming, Rate Limiting, Agent Runtime/Harness, Instagram-Mockup und Onboarding ab.
 
-**Config:** `vitest.config.ts` nutzt Node Environment und den Alias `@` auf den Repo-Root.
+**Config:** `vitest.config.ts` nutzt Node Environment und den Alias `@` auf den Repo-Root. `tests/**/*.test.ts` wird per Glob eingesammelt; component-/lib-lokale Tests unter `__tests__/` müssen **einzeln** in `include` eingetragen werden, sonst laufen sie nicht. DOM-Tests setzen pro Datei `// @vitest-environment jsdom`.
 
 ## Root-nahe Tests (`tests/*.test.ts`)
 
@@ -39,6 +39,20 @@ Die Testlandschaft ist Vitest-basiert und deckt pure Libraries, Convex-Helfer, C
 | `tests/ai-text-node.test.ts` | AI Text Node. |
 | `tests/agent-node-runtime.test.ts` | Agent Node Runtime-Verhalten. |
 | `tests/agent-node.test.ts` | Agent Node UI/State. |
+| `tests/ai-image-node.test.ts` | AI Image Node: Generating-Overlay/Status, Preview- vs. Full-URL je nach Zoom und Slot-Größe. |
+| `tests/ai-text-output-node.test.ts` | AI Text Output Node: lokaler Stream-Draft vor persistiertem Text, abgeschlossene Vorbereitungs-Events. |
+| `tests/api-rate-limit-routes.test.ts` | Rate-Limit-Wrapping der Route Handler (Better Auth, Pexels-Proxy, AI-Text-/Agent-Stream) inkl. System-Message-→-`instructions`-Weitergabe. |
+| `tests/authenticated-layout-auth-error.test.ts` | Authenticated Layouts rendern trotz Convex-Auth-Provider-Race beim SSR-User-Lookup. |
+| `tests/bg-remove-ui-regressions.test.ts` | BG-Remove UI-Regressionen: Starthöhe, unverzerrte Preview, Fullscreen, Preview-/Full-URL-Wahl. |
+| `tests/canvas-repeating-input-handles.test.ts` | Kompakte wiederholte Input-Handles (Prompt Node): freier Handle, Kapazitätsgrenzen, Legacy-Edge-Zuordnung. |
+| `tests/comment-node-config.test.ts` | Comment Node Registrierung (Palette, Layout-Node, nicht verbindbar). |
+| `tests/comment-node-data.test.ts` | Comment Node Data: Legacy-Normalisierung, Mentions/Replies, Fallback, Strip von Runtime-Status. |
+| `tests/image-pipeline-alpha.test.ts` | Alpha-Erhalt durch verkettete Adjustments. |
+| `tests/image-transform-runner.test.ts` | Image Transform Runner: eigener Output-Node für BG-Remove, Image Nodes für andere Transforms. |
+| `tests/instagram-post-mockup-node.test.ts` | Instagram Post Mockup Node: Live-Feldwerte, Live-Render-/Crop-Preview-Slots, Send-Simulation. |
+| `tests/instagram-post.test.ts` | `InstagramPost` Preview-Karte: keine synthetischen Bild-URLs, 4:5-Bildbereich, volle Breite. |
+| `tests/mask-node-compat.test.ts` | Mask Node Kompatibilität über Schema, Katalog, React Flow, Defaults und Handles. |
+| `tests/use-render-node-preview.test.ts` | `useRenderNodePreview`: Seitenverhältnis aus Mixer-Base-Stage, Quellen-Qualität für Render Previews. |
 
 ## Library Tests (`tests/lib/`)
 
@@ -67,6 +81,26 @@ Die Testlandschaft ist Vitest-basiert und deckt pure Libraries, Convex-Helfer, C
 | `tests/lib/agent-definitions.test.ts` | Agent Definitions. |
 | `tests/lib/agent-doc-segments.test.ts` | Generierte Agent Doc Segments. |
 | `tests/lib/agent-prompting.test.ts` | Agent Prompt Builder. |
+| `tests/lib/agent-harness.test.ts` | Agent Harness Loop: Tool-Ausführung, Fehler-Tracing, unregistrierte Tools, Runden-Limit. |
+| `tests/lib/agent-stream-protocol.test.ts` | Agent Stream Request Validierung. |
+| `tests/lib/ai-run-history.test.ts` | AI Run History: begrenzte Event-/Tool-Call-Historie, sichere Zusammenfassungen, Trace-Normalisierung. |
+| `tests/lib/ai-stream-protocol.test.ts` | AI Text Stream Request Validierung inkl. Visual References. |
+| `tests/lib/ai-stream-system-instructions.test.ts` | Auslagerung von System Messages in Top-Level-`instructions`. |
+| `tests/lib/ai-stream-text-messages.test.ts` | Message-Builder für Text-/multimodale Streams (Bild-Parts, Describe-Modus). |
+| `tests/lib/canvas-ai-model-selector.test.ts` | Mapping von Image-/Video-/Text-/Agent-Modellen auf Selector-Optionen (Provider-Gruppen, Credits, Badges). |
+| `tests/lib/canvas-connection-policy.test.ts` | Connection Policy für Instagram-Mockup-Handles, Render→Crop, Provenance Edges, BG-Remove- und Mask-Quellen. |
+| `tests/lib/canvas-preview-quality.test.ts` | Zoom-abhängige Preview-Quality-Buckets, DPR-Clamping, Pipeline-Breiten und Preview-/Full-Quellen. |
+| `tests/lib/instagram-post-mockup.test.ts` | Instagram Mockup Resolver: Live-Feld-Nodes vs. Snapshot, Crop-/Visual-Quellen, synthetische URLs. |
+| `tests/lib/local-node-streams.test.ts` | Lokale Node-Streams: Chunks, Subscriber, Cleanup nach Persistenz, Run Events/Tool Calls. |
+| `tests/lib/mixer-fabric-editor-sizing.test.ts` | Mixer Fabric Editor: Viewport-Fit, Objekt-Anker, Build Keys, Pending Transforms, Backing-Store-Skalierung. |
+| `tests/lib/rate-limit-dev-import.test.ts` | Kein Redis-Import, wenn Development-Requests gebypasst werden. |
+| `tests/lib/rate-limit.test.ts` | Redis Rate Limiting: Limits/Retry-Metadaten, User- vs. Client-Identität, Fail-open. |
+
+## UI Tests (`tests/ui/`)
+
+| Datei | Fokus |
+|-------|-------|
+| `tests/ui/ai-model-selector.test.ts` | `AIModelSelector` (jsdom): Öffnen/Filtern/Auswahl, Empty State, lokalisierte Copy, Canvas-Adapter. |
 
 ## Convex Tests (`tests/convex/`)
 
@@ -92,6 +126,9 @@ Die Testlandschaft ist Vitest-basiert und deckt pure Libraries, Convex-Helfer, C
 | `tests/convex/edges-create.test.ts` | Edge Creation und Replacement. |
 | `tests/convex/ai-utils.test.ts` | AI Utility Compatibility. |
 | `tests/convex/agent-orchestration-contract.test.ts` | Agent Orchestration Contracts. |
+| `tests/convex/ai-image-pipeline-references.test.ts` | AI Image Pipeline: `referenceImages` vor Legacy-Single-Reference, Normalisierung. |
+| `tests/convex/ai-text-pipeline-visual-references.test.ts` | AI Text Pipeline: Visual References aus Node-Daten, Render-Fallback bei Sync-Race, Typ-Mismatch. |
+| `tests/convex/instagram-agent-harness.test.ts` | Instagram Agent Harness Tools: Tool-Set, Bild-Fallbacks, Render-Priorität, ein Paket pro Run, Feld-Artefakte/Mockup-Bindings. |
 
 ## Image Pipeline Tests (`tests/image-pipeline/`)
 
@@ -114,6 +151,20 @@ Die Testlandschaft ist Vitest-basiert und deckt pure Libraries, Convex-Helfer, C
 
 Tests für Canvas-Helper, Hooks, Nodes und UI: `use-canvas-sync-engine`, `use-canvas-drop`, `use-canvas-connections`, `canvas-toolbar`, `mixer-node`, `canvas-node-interaction-helpers`, `canvas-connection-drop-menu-actions`, `canvas-connection-drop-target`, `canvas-connection-auto-split`, `parameter-slider`, `canvas-helpers`, `canvas-selection-toolbar`, `canvas-flow-reconciliation-helpers`, `group-node`, `use-canvas-edge-types`, `canvas-sidebar`, `canvas-node-template-picker`, `canvas-grouping-helpers`, `use-canvas-node-interactions`, `use-canvas-flow-reconciliation`, `frame-node`, `frame-jpeg-export`, `text-node`, `text-node-richtext`, `video-browser-panel`, `use-node-local-data`, `use-canvas-edge-insertions`, `use-canvas-sync-engine-hook`, `compare-node`, `canvas-media-utils`, `default-edge`, `custom-connection-line`, `image-node`, `canvas-connection-drop-menu`, `canvas-handle`, `canvas-delete-handlers`, `canvas-favorites-visibility`, `base-node-wrapper`, `asset-browser-panel`.
 
+Seit 2026-04-28 hinzugekommen:
+
+| Datei | Fokus |
+|-------|-------|
+| `canvas-dagre-layout.test.ts` | `computeCanvasDagreLayout`: LR/TB-Layout, Auswahl statt Root-Nodes, gemischte Parents/optimistische Nodes abgelehnt, Dimensions-Fallbacks. |
+| `canvas-node-search.test.tsx` | Node-Suchtext (Labels, Dateinamen, Prompt-Snippets) und `CanvasNodeSearchButton` Auswahl/Fit. |
+| `canvas-zoom-controls.test.tsx` | `CanvasZoomSliderControls`: Hover-Slider, Zoom-Buttons, Reset, Fit View. |
+| `collapsed-node-edit-drawer.test.tsx` | `CollapsedNodeEditDrawer`: Öffnen/Schließen je nach Selektion, Fokusverlust, Reopen, Toolbar-Interaktionen. |
+| `comment-node.test.tsx` | `CommentNode`: Mentions, Bearbeiten/Leeren, Replies, Resolved-State. |
+| `crop-node.test.tsx` | `CropNode` Preview-Steps: Upstream-Steps ohne eigenen Crop-Step, Crop-Grid unabhängig von Crop-Daten. |
+| `media-backlight.test.tsx` | `MediaBacklight`: Hook/Sizing-Klassen, SVG-Blur, Halo hinter Media, deaktivierter Zustand. |
+| `render-node.test.tsx` | `RenderNode`: Preview-Größe aus gemessenem Viewport. |
+| `render-node-ui.test.tsx` | `RenderNodePreviewSurface`: Canvas-Preview, Alpha-Transparenzfläche, ratio-gelockte Größe, Placeholder. |
+
 ### `components/media/__tests__/`
 
 | Datei | Fokus |
@@ -121,16 +172,37 @@ Tests für Canvas-Helper, Hooks, Nodes und UI: `use-canvas-sync-engine`, `use-ca
 | `components/media/__tests__/media-library-dialog.test.tsx` | Media Library Dialog Verhalten. |
 | `components/media/__tests__/media-preview-utils.test.ts` | Media Preview Utilities. |
 
+### `components/dashboard/__tests__/`
+
+| Datei | Fokus |
+|-------|-------|
+| `components/dashboard/__tests__/dashboard-onboarding-targets.test.tsx` | Onboarding-Targets (Workspace-Section, Create-Action) im Dashboard. |
+
+### `components/onboarding/__tests__/`
+
+| Datei | Fokus |
+|-------|-------|
+| `components/onboarding/__tests__/onboarding-provider.test.tsx` | `OnboardingProvider`: Auto-Start der Dashboard-Tour nur für unvollständige User. |
+
+### `lib/onboarding/__tests__/`
+
+| Datei | Fokus |
+|-------|-------|
+| `lib/onboarding/__tests__/storage.test.ts` | Onboarding Storage: Convex-Status vor lokalem Pending-State, Canvas-Tour-Handoff. |
+
 ## Baseline
 
-Im isolierten Dokumentations-Worktree lief vor den Änderungen `pnpm test` erfolgreich mit:
+Stand 2026-12-22 (Code-Stand Commit `18d05f5`):
 
-- 124 Testdateien passed
-- 685 Tests passed
+- `pnpm test` → 168 Testdateien / 1087 Tests passed
+- `npx tsc --noEmit` → 0 Fehler
+- `pnpm lint` → 0 Fehler, 3 Warnungen (unbenutzte Variablen in `lib/image-pipeline/backend/webgl/webgl-backend.ts` und `tests/image-pipeline/parity/fixtures.ts`)
+
+Zur Erstellung (2026-04-28) waren es 124 Testdateien / 685 Tests.
 
 ## Wartungshinweise
 
 - Neue pure Logik sollte Tests unter `tests/lib/` bekommen.
 - Neue Convex-Helfer sollten unter `tests/convex/` getestet werden.
-- Komponenten-/Hook-spezifisches Canvas-Verhalten bleibt nahe an `components/canvas/__tests__/`.
+- Komponenten-/Hook-spezifisches Canvas-Verhalten bleibt nahe an `components/canvas/__tests__/` — neue Dateien dort zusätzlich in `vitest.config.ts` → `include` eintragen.
 - Für reine Dokumentationsänderungen reicht zusätzlich zur Linkprüfung ein voller `pnpm test` als Regression-Signal, wenn Abhängigkeiten installiert sind.

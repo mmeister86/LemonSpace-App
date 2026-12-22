@@ -13,7 +13,7 @@ Diese Seite dokumentiert kleinere, aber wiederverwendbare Bereiche außerhalb de
 | `hooks/use-debounced-callback.ts` | Debounce Hook für teure Canvas-/Mutation-/Snapshot-Operationen. |
 | `hooks/use-dashboard-snapshot.ts` | Gebündelte Dashboard Snapshot Query mit localStorage Cache und Source Tracking. |
 | `hooks/use-dashboard-media-preview-urls.ts` | URL-/Preview-Helfer für Dashboard Media Previews. |
-| `hooks/use-pipeline-preview.ts` | Clientseitige WebGL/Render-Pipeline Preview-Erzeugung aus Canvas-Graphen. |
+| `hooks/use-pipeline-preview.ts` | Clientseitige WebGL/Render-Pipeline Preview-Erzeugung aus Canvas-Graphen; Preview-Breite optional fest (`previewWidth`) oder zoom-abhängig über `previewQuality` (`lib/canvas-preview-quality.ts`). |
 
 ## `src/` Tool UI Surface
 
@@ -43,7 +43,7 @@ Diese Seite dokumentiert kleinere, aber wiederverwendbare Bereiche außerhalb de
 
 | Datei | Verantwortung |
 |-------|---------------|
-| `scripts/compile-agent-docs.ts` | Liest Agent Definitions, extrahiert genau markierte Prompt-Segmente aus `components/agents/*.md` und schreibt `lib/generated/agent-doc-segments.ts`. |
+| `scripts/compile-agent-docs.ts` | Liest `AGENT_DEFINITIONS`, extrahiert genau markierte Prompt-Segmente aus dem jeweils registrierten Markdown (`docs.markdownPath`, aktuell nur `components/agents/instagram-post-agent.md`) und schreibt `lib/generated/agent-doc-segments.ts`. Weitere Dateien in `components/agents/` (z. B. `growth-hacker.md`) werden nur kompiliert, wenn sie in `lib/agent-definitions.ts` registriert sind. |
 
 ## Bestehende Produkt-/Plan-Dokumente
 

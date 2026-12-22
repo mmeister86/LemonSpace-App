@@ -2,7 +2,7 @@
 
 `convex/` ist das Backend der App: Datenbank-Schema, Realtime Queries, Mutations, Actions, File Storage, Auth, Billing/Credits, Provider-Integrationen und Background Jobs.
 
-**Arbeitskontext:** [`convex/CLAUDE.md`](../../convex/CLAUDE.md). Die lokale Doku ist nützlich, aber einige neuere Split-Module fehlen dort.
+**Arbeitskontext:** [`convex/CLAUDE.md`](../../convex/CLAUDE.md). 
 
 ## Generiert und ausgeschlossen
 
@@ -20,7 +20,7 @@ Diese Dateien werden durch Convex regeneriert.
 
 | Datei | Verantwortung |
 |-------|---------------|
-| `convex/schema.ts` | Canonical Convex Schema für Canvases, Nodes, Edges, Mutation Requests, Presets, Media, Credits, Subscriptions, Webhooks, Usage und Settings. |
+| `convex/schema.ts` | Canonical Convex Schema für Canvases, Nodes, Edges (inkl. optionalem `kind`: `data`/`provenance`), Mutation Requests, Presets, Media, Credits, Subscriptions, Webhooks, Usage und Settings (inkl. `userSettings.onboarding`). |
 | `convex/node_type_validator.ts` | Baut Convex Validatoren aus `lib/canvas-node-types.ts`; muss mit Canvas-Node-Typen synchron bleiben. |
 | `convex/convex.config.ts` | Convex App Config; registriert Better-Auth-Komponente. |
 | `convex/crons.ts` | Cron-Jobs, aktuell stündliches Cleanup stale Credit Reservations. |
@@ -40,9 +40,9 @@ Diese Dateien werden durch Convex regeneriert.
 | Datei | Verantwortung |
 |-------|---------------|
 | `convex/canvases.ts` | Canvas list/get/create/update/remove/thumbnail. |
-| `convex/canvasGraph.ts` | Gebündelte Graph Query und interne Graph Loader; liefert Nodes+Edges effizient für Canvas. |
+| `convex/canvasGraph.ts` | Gebündelte Graph Query und interne Graph Loader; liefert Canvas, Nodes und Edges (inkl. Edge-`kind`) in einem Call. |
 | `convex/nodes.ts` | Haupt-API für Node CRUD, Grouping, Edge-Split Create Flows, Move/Resize, Data/Status/Z-Index/Parent Updates, Remove/Batch Remove. |
-| `convex/edges.ts` | Edge list/create/remove, Mixer-Input Swapping und Connection-Policy Enforcement. |
+| `convex/edges.ts` | Edge list/create/remove, Mixer-Layer-Swapping (nur Overlay-Layer, normalisierte `layer-in*`-Handles) und Connection-Policy Enforcement. |
 | `convex/batch_validation_utils.ts` | Generische Batch-Ownership-Validierung. |
 | `convex/nodes/validation.ts` | Node-spezifische Batch Validation und Connection-Policy Checks. |
 | `convex/nodes/write_helpers.ts` | Node-Data Normalisierung, Render-/Adjustment-Validierung, Insert-Helfer und Payload Sizing. |
@@ -72,19 +72,20 @@ Diese Dateien werden durch Convex regeneriert.
 
 | Datei | Verantwortung |
 |-------|---------------|
-| `convex/ai.ts` | Public Facade, die Image/Text/Video Generation Definitions in Actions/Internal Mutations verdrahtet. |
-| `convex/ai_image_pipeline.ts` | OpenRouter Image Pipeline: Retry, Storage, Finalization, Media Archive Insert. |
-| `convex/ai_text_pipeline.ts` | Text Generation Pipeline. |
+| `convex/ai.ts` | Public Facade, die Image/Text/Video Generation Definitions in Actions/Internal Mutations verdrahtet; enthält auch `prepareTextStream`/`finalizeTextStreamSuccess`/`finalizeTextStreamFailure` für die Streaming-Route `app/api/ai-stream/text`. |
+| `convex/ai_image_pipeline.ts` | OpenRouter Image Pipeline: Normalisierung mehrerer Referenzbilder (max. `MAX_AI_IMAGE_REFERENCES`), Retry, Storage, Finalization, Media Archive Insert. |
+| `convex/ai_text_pipeline.ts` | Text Generation Pipeline: geplanter Job (`generateText`/`processTextGeneration`) sowie Prepare/Finalize-Definitionen für AI-SDK-Streaming inkl. Credit-Reservation und visueller Referenzen aus verbundenen Bild-Nodes. |
 | `convex/ai_video_pipeline.ts` | Freepik async Video Generation, Polling und Finalization. |
 | `convex/image_transforms.ts` | Freepik/lokale Transform-Orchestrierung für bg-remove, upscale, style-transfer, face-restore, change-camera. |
 | `convex/image_transform_mutations.ts` | Interne Mutations für Transform-Status, Task IDs und Finalization. |
 | `convex/provider_polling.ts` | Gemeinsame Polling Delay/Timeout/Retry-Helfer. |
-| `convex/openrouter.ts` | OpenRouter Client, structured object generation, Image Model Registry und Image Generation. |
+| `convex/openrouter.ts` | OpenRouter Client: Structured Object Generation, Tool-Calling Chat Completions (für den Agent-Harness), Image Model Registry und Image Generation. |
 | `convex/ai_errors.ts` | Error-Kategorisierung, Provider-Status-Extraktion und user-facing Messages. |
 | `convex/ai_retry.ts` | Retry Wrapper für Image Generation. |
 | `convex/ai_node_data.ts` | Safe Node-Data-Record Helper. |
 | `convex/ai_utils.ts` | Compatibility Re-export von `assertNodeBelongsToCanvasOrThrow`. |
-| `convex/agents.ts` | Agent Analyze/Execute Orchestration, Clarifications, Structured Outputs, Scheduling und Credit Flow. |
+| `convex/agents.ts` | Agent-Orchestrierung: `runAgent`/`resumeAgent`, Tool-Harness-Lauf (`runToolHarnessAgent`) inkl. Persistenz des Instagram-Post-Pakets, Streaming-Vorbereitung/-Abschluss für `app/api/ai-stream/agent` (`prepareAgentStream`, `finalizeAgentStreamSummary`), Status-/Tool-Trace-Mutations, Scheduling und Credit Flow. Der Analyze/Execute-Pfad mit Clarifications existiert weiter, wird aber nur für Definitionen ohne `tool-harness`-Runtime gewählt. |
+| `convex/agent_instagram_harness.ts` | Pure Tool-Definitionen und Executor für den Instagram-Post-Agent-Harness (`read_connected_context`, `create_instagram_post_package`, max. ein Paket pro Run) sowie Aufbau der Artefakte: Feld-Nodes (Caption, Hashtags, CTA, Alt-Text, Visual Prompt), optionaler 4:5-Crop und Bindings zum Live-Mockup. |
 
 ## Provider-Integrationen
 
@@ -103,6 +104,7 @@ Diese Dateien werden durch Convex regeneriert.
 |-------|---------------|
 | `convex/presets.ts` | Adjustment Preset list/save/remove. |
 | `convex/users.ts` | User Locale set/get. |
+| `convex/onboarding.ts` | Accountweiter Onboarding-Fortschritt in `userSettings.onboarding`: `getState`, `markTourProgress` (Dashboard-/Canvas-Tour, terminale Status bleiben erhalten) und `markMilestone` (erster Workspace, erster Output). |
 | `convex/migrations.ts` | Interne Media Archive Backfills und Pexels Video-Node Migration. |
 
 ## Wichtige Backend-Flows
@@ -115,13 +117,21 @@ Diese Dateien werden durch Convex regeneriert.
 
 Public Actions in `ai.ts` oder Provider-Facades planen Background Jobs. Pipelines markieren Nodes als `executing`, reservieren optional Credits, speichern Ergebnisse in Convex Storage, schreiben Media-Archive-Einträge und finalisieren Node-Status.
 
+### AI-SDK-Streaming (Text und Agent)
+
+Die Next.js-Routen `app/api/ai-stream/text` und `app/api/ai-stream/agent` rufen zuerst eine Prepare-Action auf (`ai.prepareTextStream` bzw. `agents.prepareAgentStream`), die Auth, Ownership, Modellwahl und Credit-Reservation erledigt. Das eigentliche Streaming läuft im Route Handler über das AI SDK; das Ergebnis wird danach per Finalize-Action zurück in Convex geschrieben.
+
+### Agent-Runs
+
+Einziger aktiver Agent ist der Instagram Post Agent (`lib/agent-definitions.ts`, Runtime `tool-harness`). `agents.ts` plant `runToolHarnessAgent`, das über `lib/agent-harness.ts` eine Tool-Calling-Schleife mit den Tools aus `agent_instagram_harness.ts` ausführt und Feld-Nodes, Crop und Instagram-Mockup auf dem Canvas anlegt.
+
 ### Credit Flow
 
 `credits.ts` verwaltet Balance, reserved Credits, Daily Caps und Transactions. `job_credit_flow.ts` bündelt wiederkehrende Reservation/Commit/Release-Logik für Pipelines.
 
 ## Wartungshinweise
 
-- `convex/CLAUDE.md` nennt `canvas-connection-policy.ts` unter Convex, tatsächlich liegt die Policy in `lib/canvas-connection-policy.ts` und wird von Backend/Frontend gemeinsam respektiert.
+- Die Connection-Policy liegt in `lib/canvas-connection-policy.ts` und wird von Backend/Frontend gemeinsam respektiert.
 - `ai.ts` ist heute eher Facade als alleinige Pipeline-Datei; konkrete Pipelines liegen in `ai_*_pipeline.ts` und `image_transforms.ts`.
 - `freepik.ts` ist ebenfalls Facade; HTTP-/Parsing-Details liegen in den Split-Dateien.
 - Neue Node-Typen benötigen Sync über `lib/canvas-node-types.ts`, `convex/node_type_validator.ts`, `convex/schema.ts`, Canvas Node Registry und Tests.

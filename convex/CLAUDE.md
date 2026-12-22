@@ -19,11 +19,13 @@ Convex ist das vollständige Backend von LemonSpace: Datenbank, Realtime-Subscri
 | `auth.ts` | Better Auth Integration |
 | `helpers.ts` | `requireAuth()` + `optionalAuth()` für Auth-Checks |
 | `batch_validation_utils.ts` | Validierung von Batch-Node-Operationen |
-| `canvas-connection-policy.ts` | Verbindungspolitiken zwischen Nodes (Validierung) |
+| `../lib/canvas-connection-policy.ts` | Verbindungspolitiken zwischen Nodes (liegt in `lib/`, wird von Backend und Frontend gemeinsam genutzt) |
 | `polar.ts` | Polar.sh Webhook-Handler (Subscriptions) |
 | `pexels.ts` | Pexels Stock-Bilder API |
 | `freepik.ts` | Freepik Asset-Browser API + Video-Generierungs-Client |
-| `agents.ts` | Agent-Orchestrierung: Analyze/Execute-Flow, Clarifications, strukturierte Outputs, Scheduler/Credits-Integration |
+| `agents.ts` | Agent-Orchestrierung: Tool-Harness-Runs (aktiv), Legacy Analyze/Execute-Flow, Clarifications, Stream-Prepare/Finalize, Scheduler/Credits-Integration |
+| `agent_instagram_harness.ts` | Tools des Instagram Post Agents (Kontext lesen, Text-/Prompt-Nodes, Post-Package mit Mockup-Bindings) |
+| `onboarding.ts` | Onboarding-Tour-Fortschritt und Milestones in `userSettings` |
 | `ai_utils.ts` | Gemeinsame Helpers für AI-Pipeline (z. B. `assertNodeBelongsToCanvasOrThrow`) |
 | `storage.ts` | Convex File Storage Helpers + gebündelte Canvas-URL-Auflösung |
 | `http.ts` | HTTP-Endpunkte (Webhooks) |
@@ -79,7 +81,7 @@ Alle Node-Typen werden über Validators definiert: `phase1NodeTypeValidator`, `n
 
 > `data` ist `v.any()` — Typ-Safety läuft über den `type`-Discriminator + Zod im Frontend. Die Node-Data-Shapes sind in `schema.ts` dokumentiert.
 
-**`edges`** — Verbindungen zwischen Nodes. Index: `by_canvas`, `by_source`, `by_target`.
+**`edges`** — Verbindungen zwischen Nodes. Optionales `kind` (`data` | `provenance`; Provenance-Kanten markieren z. B. Herkunft von Agent-Outputs). Index: `by_canvas`, `by_source`, `by_target`.
 
 **`mutationRequests`** — Idempotenz-Layer für Client-Replay (`clientRequestId`) bei offline/Retry-Sync. Felder: `userId`, `mutation`, `clientRequestId`, optionale Ziel-IDs (`canvasId`, `nodeId`, `edgeId`). Index: `by_user_mutation_request`.
 
@@ -97,16 +99,16 @@ Alle Node-Typen werden über Validators definiert: `phase1NodeTypeValidator`, `n
 
 **`webhookIdempotencyEvents`** — Idempotenz-Layer für Webhook-Events. Felder: `provider` (`polar`), `scope` (`topup_paid|subscription_activated_cycle|subscription_revoked`), `idempotencyKey`, `userId`, `polarOrderId?`, `polarSubscriptionId?`, `createdAt`. Index: `by_provider_key`, `by_user`.
 
-**`userSettings`** — User-Einstellungen (z. B. Locale). Felder: `userId`, `locale?` (`de|en`), `createdAt`, `updatedAt`. Index: `by_user`.
+**`userSettings`** — User-Einstellungen. Felder: `userId`, `locale?` (`de|en`), `onboarding?` (`dashboardTour`/`canvasTour` mit `status` started|completed|skipped, `lastStep`, Zeitstempeln; `firstWorkspaceCreatedAt`, `firstOutputCreatedAt`), `createdAt`, `updatedAt`. Index: `by_user`.
 
 ---
 
 ## Agent-Orchestrierung (`agents.ts`)
 
-`agents.ts` orchestriert den Lauf von Agent-Nodes in zwei Stufen:
+`runAgent` (bzw. `prepareAgentStream` aus `app/api/ai-stream/agent`) reserviert Credits und plant je nach `definition.runtime.kind`:
 
-1. Analyze: Brief + Kontext auswerten, Clarification-Fragen und Execution-Plan erzeugen.
-2. Execute: Pro Plan-Step strukturierte Deliverables erzeugen und in `agent-output`-Nodes persistieren.
+- **`tool-harness` (aktiv):** `runToolHarnessAgent` führt die Tool-Calling-Schleife aus `lib/agent-harness.ts` aus. Einziger registrierter Agent ist der **Instagram Post Agent**; seine Tools liegen in `agent_instagram_harness.ts` und erzeugen Text-/Prompt-Nodes sowie ein Post-Package mit `instagram-post-mockup`-Node. Ein erfolgreicher Lauf bleibt `done`, auch wenn Credit-Commit/Concurrency-Cleanup danach fehlschlägt.
+- **Legacy Analyze/Execute:** `analyzeAgent` (Clarifications + Execution-Plan) → `executeAgent` (strukturierte Deliverables in `agent-output`-Nodes). Aktuell nutzt kein registrierter Agent diesen Pfad.
 
 ### Architekturgrenzen
 
