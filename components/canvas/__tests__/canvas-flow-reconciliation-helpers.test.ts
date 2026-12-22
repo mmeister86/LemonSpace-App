@@ -474,6 +474,9 @@ describe("canvas flow reconciliation helpers", () => {
         position: { x: 120, y: 80 },
         data: {},
         style: pinnedSize,
+        width: pinnedSize.width,
+        height: pinnedSize.height,
+        measured: pinnedSize,
       },
     ]);
     expect(result.nextPendingLocalNodeSizePins).toEqual(

@@ -257,7 +257,7 @@ describe("instagram agent harness tools", () => {
       "text",
       "text",
     ]);
-    expect(artifacts.fieldNodes.some((node) => node.role === "visualPrompt")).toBe(false);
+    expect(artifacts.fieldNodes.some((node) => (node.role as string) === "visualPrompt")).toBe(false);
     expect(artifacts.mockupNode.type).toBe("instagram-post-mockup");
     expect(artifacts.mockupBindings.map((binding) => binding.targetHandle)).toEqual([
       "caption-in",

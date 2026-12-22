@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "@/convex/_generated/dataModel";
 
 const mocks = vi.hoisted(() => ({
-  edges: [] as Array<{ source: string; target: string; sourceHandle?: string; targetHandle?: string }>,
+  edges: [] as Array<{ id?: string; source: string; target: string; sourceHandle?: string; targetHandle?: string }>,
   nodes: [] as Array<{
     id: string;
     type: string;

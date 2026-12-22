@@ -50,7 +50,7 @@ function renderCommentNode(root: Root, data: Partial<CommentNodeData> = {}, sele
       zIndex: 1,
       isConnectable: true,
       type: "comment",
-      data,
+      data: data as CommentNodeData,
       positionAbsoluteX: 0,
       positionAbsoluteY: 0,
     }),

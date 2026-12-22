@@ -372,7 +372,7 @@ describe("BaseNodeWrapper", () => {
 
   it("applies bypass locally before the sync queue resolves", async () => {
     mocks.queueNodeDataUpdate.mockReturnValueOnce(
-      new Promise<void>(() => undefined),
+      new Promise<undefined>(() => undefined),
     );
     await renderWrapper({ label: "Frame", isFavorite: true }, true);
 

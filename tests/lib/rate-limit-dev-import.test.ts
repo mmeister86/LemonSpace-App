@@ -1,13 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 describe("rate limit development imports", () => {
-  const originalNodeEnv = process.env.NODE_ENV;
 
   afterEach(() => {
     vi.resetModules();
     vi.doUnmock("@/lib/redis");
     vi.unstubAllEnvs();
-    process.env.NODE_ENV = originalNodeEnv;
   });
 
   it("does not import Redis when development requests are bypassed", async () => {

@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@xyflow/react", () => ({
   Position: { Left: "left", Right: "right" },
+  useViewport: () => ({ x: 0, y: 0, zoom: 1 }),
 }));
 
 vi.mock("next-intl", () => ({

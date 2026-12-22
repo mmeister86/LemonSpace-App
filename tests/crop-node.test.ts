@@ -4,6 +4,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { RenderPreviewInput } from "@/lib/canvas-render-preview";
 import type { CropNodeData } from "@/lib/image-pipeline/crop-node-data";
 
 const mocks = vi.hoisted(() => ({
@@ -17,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   })),
   collectPipelineFromGraph: vi.fn(() => []),
   getSourceImageFromGraph: vi.fn(() => "https://cdn.example.com/source.png"),
-  resolveRenderPreviewInputFromGraph: vi.fn(() => ({
+  resolveRenderPreviewInputFromGraph: vi.fn((): RenderPreviewInput => ({
     sourceUrl: "https://cdn.example.com/source.png",
     steps: [],
   })),
@@ -265,7 +266,7 @@ describe("CropNode", () => {
       cropTop: 0,
       cropRight: 0,
       cropBottom: 0,
-    };
+    } satisfies NonNullable<RenderPreviewInput["sourceComposition"]>;
     mocks.resolveRenderPreviewInputFromGraph.mockReturnValue({
       sourceUrl: null,
       sourceComposition,
@@ -286,7 +287,7 @@ describe("CropNode", () => {
     });
 
     const calls = mocks.usePipelinePreview.mock.calls;
-    const previewOptions = calls[calls.length - 1]?.[0];
+    const previewOptions = (calls[calls.length - 1] as unknown[] | undefined)?.[0];
 
     expect(previewOptions).toMatchObject({
       sourceUrl: null,

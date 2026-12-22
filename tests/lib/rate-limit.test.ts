@@ -27,7 +27,6 @@ function requestWithHeaders(headers: Record<string, string>, url = "https://app.
 }
 
 describe("Redis rate limiting", () => {
-  const originalNodeEnv = process.env.NODE_ENV;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -38,7 +37,6 @@ describe("Redis rate limiting", () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
-    process.env.NODE_ENV = originalNodeEnv;
   });
 
   it("allows requests under the policy limit and reports remaining quota", async () => {
