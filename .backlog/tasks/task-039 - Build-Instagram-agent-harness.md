@@ -1,10 +1,10 @@
 ---
 id: TASK-039
 title: Build Instagram agent harness
-status: In Progress
+status: Done
 assignee: []
-created_date: '2026-04-30 06:50'
-updated_date: '2026-04-30 10:06'
+created_date: '2026-04-30T06:50:00Z'
+updated_date: '2026-12-22T10:01:32Z'
 labels: []
 dependencies: []
 priority: high
@@ -56,4 +56,12 @@ Correction to earlier note: Campaign Distributor is no longer preserved as an ac
 Final cleanup check: git diff --check passes and no Campaign Distributor/Orchestrator references remain in lib, components, convex, tests, messages, or docs.
 
 Fixed runtime regression from manual test: React Flow node data now uses the canonical node document canvasId so AgentNode cannot pass a stale node ID as canvasId to agents.runAgent/canvases.get. Also blocks agent run/resume while the canvas sync queue has pending changes so newly connected edges are persisted before the backend harness reads connected context. Verification: targeted tests passed, npm run build passed, npm run lint passed with only the four pre-existing unrelated warnings, git diff --check passed.
+
+2026-12-22 backlog cleanup: all acceptance criteria were already checked with recorded verification; implementation is merged on master (latest 18d05f5). Full suite green again after TASK-092 (168 files / 1087 tests, tsc 0 errors). Closed without a new manual browser re-test.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Instagram Post Agent is the sole active agent with a shared harness loop, connected-context tools and bounded node creation; Campaign Distributor removed. Closed in backlog cleanup 2026-12-22; see implementation notes for verification.
+<!-- SECTION:FINAL_SUMMARY:END -->

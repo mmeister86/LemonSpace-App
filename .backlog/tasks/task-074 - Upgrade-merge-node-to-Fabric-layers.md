@@ -3,8 +3,8 @@ id: TASK-074
 title: Upgrade merge node to Fabric layers
 status: In Progress
 assignee: []
-created_date: '2026-05-31 11:10'
-updated_date: '2026-06-11 10:46'
+created_date: '2026-05-31T11:10:00Z'
+updated_date: '2026-12-22T10:01:40Z'
 labels: []
 dependencies: []
 priority: high
@@ -76,4 +76,6 @@ Implemented Mixer reconnect overlay-slot swap UX. Reconnecting an edge from one 
 2026-06-11 second follow-up fixed downstream Render/Bildausgabe low-resolution mixer exports. Full render loading now treats a same-aspect persisted mixer stage that is smaller than the base layer bitmap as stale and renders at the base bitmap size instead. Render pipeline hashes now include a mixer render sizing version so existing 240x320 exports are invalidated; browser smoke after reload shows Bildausgabe IDLE with "Pipeline geaendert. Bitte erneut rendern." and no console warnings/errors. Targeted tests and lint passed.
 
 2026-06-11 verification update: pnpm test still has one unrelated pre-existing failure in components/canvas/__tests__/canvas-flow-reconciliation-helpers.test.ts (keeps pinned local node size until convex catches up). The targeted mixer/render/source-loader suites passed.
+
+2026-12-22 backlog cleanup: left In Progress. AC #2 (layer ordering + transform/resize/rotation/crop/opacity/blend/visibility/lock editing in-node) has code support in mixer-node.tsx (moveLayer, onLayerCropChange, onLayerToggle visible/locked, blendMode, rotation) but no recorded manual UI confirmation. Close after a browser check of the layer controls.
 <!-- SECTION:NOTES:END -->

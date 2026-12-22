@@ -1,10 +1,10 @@
 ---
 id: TASK-082
 title: Fix Instagram mockup render image fallback
-status: In Progress
+status: Done
 assignee: []
-created_date: '2026-06-09 16:24'
-updated_date: '2026-06-09 19:47'
+created_date: '2026-06-09T16:24:00Z'
+updated_date: '2026-12-22T10:01:33Z'
 labels: []
 dependencies: []
 modified_files:
@@ -53,4 +53,12 @@ Verification: focused Instagram/render tests passed (6 files, 40 tests); npm run
 Additional root cause from user logs: synthetic-profile-image and a render node id were being treated as relative image src values, causing browser requests under /canvas/<value> and Convex canvases.get validation errors. Added component-level image src validation and profileImageUrl synthetic-field normalization in both package and legacy output paths.
 
 Verification after profile-image/src fix: focused tests passed (5 files, 26 tests); npm run lint passed with the existing 3 warnings; npx tsc --noEmit still reports only the known pre-existing test type errors; npm run build failed inside sandbox due Turbopack port binding and passed outside sandbox.
+
+2026-12-22 backlog cleanup: all acceptance criteria were already checked with recorded verification; implementation is merged on master (latest 18d05f5). Full suite green again after TASK-092 (168 files / 1087 tests, tsc 0 errors). Closed without a new manual browser re-test.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Mockup ignores synthetic image URLs and renders URL-less render inputs via the render-preview slot. Closed in backlog cleanup 2026-12-22; see implementation notes for verification.
+<!-- SECTION:FINAL_SUMMARY:END -->

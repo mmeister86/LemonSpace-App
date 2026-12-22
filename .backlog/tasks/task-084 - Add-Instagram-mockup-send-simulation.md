@@ -1,11 +1,11 @@
 ---
 id: TASK-084
 title: Add Instagram mockup send simulation
-status: In Progress
+status: Done
 assignee:
   - Codex
-created_date: '2026-06-11 08:48'
-updated_date: '2026-06-11 09:19'
+created_date: '2026-06-11T08:48:00Z'
+updated_date: '2026-12-22T10:01:33Z'
 labels: []
 dependencies: []
 modified_files:
@@ -54,4 +54,12 @@ Follow-up layout fix: removed the InstagramPost card's hard max-w-[470px] so it 
 
 Follow-up: Wired the Instagram mockup crop preview into zoom-aware pipeline quality with a Retina-friendly DPR cap. Verified the mockup now renders through the live preview canvas instead of a static image when connected to a crop node.
 Verification: npm run test -- tests/instagram-post.test.ts tests/instagram-post-mockup-node.test.ts; npm run lint -- components/agents/instagram/ui/instagram-post.tsx components/canvas/nodes/instagram-post-mockup-node.tsx tests/instagram-post.test.ts tests/instagram-post-mockup-node.test.ts; git diff --check -- components/agents/instagram/ui/instagram-post.tsx components/canvas/nodes/instagram-post-mockup-node.tsx tests/instagram-post.test.ts tests/instagram-post-mockup-node.test.ts.
+
+2026-12-22 backlog cleanup: all acceptance criteria were already checked with recorded verification; implementation is merged on master (latest 18d05f5). Full suite green again after TASK-092 (168 files / 1087 tests, tsc 0 errors). Closed without a new manual browser re-test.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Instagram mockup has a client-only Senden simulation dialog with staged progress, auto-close and reset. Closed in backlog cleanup 2026-12-22; see implementation notes for verification.
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -1,11 +1,11 @@
 ---
 id: TASK-079
 title: Fix render aspect ratio to follow the first input
-status: In Progress
+status: Done
 assignee:
   - Codex
-created_date: '2026-06-09 15:10'
-updated_date: '2026-06-09 15:20'
+created_date: '2026-06-09T15:10:00Z'
+updated_date: '2026-12-22T10:01:33Z'
 labels: []
 dependencies: []
 modified_files:
@@ -65,4 +65,12 @@ Post-review validation:
 - `git diff --check` passed.
 - Browser reload and measurement still shows render preview frame/canvas ratios around 0.75 with no browser console errors.
 - `npx tsc --noEmit --pretty false` still fails only on unrelated existing test typing issues outside the modified files.
+
+2026-12-22 backlog cleanup: all acceptance criteria were already checked with recorded verification; implementation is merged on master (latest 18d05f5). Full suite green again after TASK-092 (168 files / 1087 tests, tsc 0 errors). Closed without a new manual browser re-test.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Render node aspect ratio follows the mixer base input (layer-in) stage instead of a later layer. Closed in backlog cleanup 2026-12-22; see implementation notes for verification.
+<!-- SECTION:FINAL_SUMMARY:END -->

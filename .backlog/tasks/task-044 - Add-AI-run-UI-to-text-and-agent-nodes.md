@@ -1,11 +1,11 @@
 ---
 id: TASK-044
 title: Add AI run UI to text and agent nodes
-status: In Progress
+status: Done
 assignee:
   - Codex
-created_date: '2026-05-05 10:35'
-updated_date: '2026-05-05 15:30'
+created_date: '2026-05-05T10:35:00Z'
+updated_date: '2026-12-22T10:01:32Z'
 labels:
   - canvas
   - ai
@@ -13,9 +13,9 @@ labels:
   - ui
 dependencies: []
 references:
-  - 'https://www.hextaui.com/blocks/ai-thinking'
-  - 'https://www.hextaui.com/blocks/ai-streaming-response'
-  - 'https://ui.heygaia.io/docs/components/tool-calls-section'
+  - https://www.hextaui.com/blocks/ai-thinking
+  - https://www.hextaui.com/blocks/ai-streaming-response
+  - https://ui.heygaia.io/docs/components/tool-calls-section
 priority: high
 ---
 
@@ -70,4 +70,12 @@ Fixed completed-run UI regression where local streaming snapshots and older runn
 Fixed KI-Text timing race: source nodes now move to a finalizing/saving state after the HTTP stream ends instead of marking the run done before the output node receives persisted text; output local streams are retained through the persistence gap and cleared only once the output node reaches a terminal persisted status. Added regression coverage and verified targeted tests, lint, and production build.
 
 Follow-up for KI-Text source timing: source run status now derives the final done/error phase from connected output node persistence, so it remains in finalizing while output text is still being saved and only turns Done after the output node has terminal persisted status. Verification: affected run UI tests passed (28 tests), npm run lint exited 0 with the same 4 pre-existing warnings, npm run build exited 0.
+
+2026-12-22 backlog cleanup: all acceptance criteria were already checked with recorded verification; implementation is merged on master (latest 18d05f5). Full suite green again after TASK-092 (168 files / 1087 tests, tsc 0 errors). Closed without a new manual browser re-test.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Text and agent nodes show AI run phases, run history and tool-call traces from local streams. Closed in backlog cleanup 2026-12-22; see implementation notes for verification.
+<!-- SECTION:FINAL_SUMMARY:END -->

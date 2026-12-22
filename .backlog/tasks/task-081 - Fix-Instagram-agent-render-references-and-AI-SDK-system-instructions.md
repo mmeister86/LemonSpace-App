@@ -1,10 +1,10 @@
 ---
 id: TASK-081
 title: Fix Instagram agent render references and AI SDK system instructions
-status: In Progress
+status: Done
 assignee: []
-created_date: '2026-06-09 16:00'
-updated_date: '2026-06-09 16:04'
+created_date: '2026-06-09T16:00:00Z'
+updated_date: '2026-12-22T10:01:33Z'
 labels: []
 dependencies: []
 priority: high
@@ -39,4 +39,12 @@ Ensure Instagram-agent-created visual prompt nodes preserve the selected render/
 
 <!-- SECTION:NOTES:BEGIN -->
 Implemented TDD fix. Added visualPromptReferenceBinding so selected render/image/asset/ai-image inputs are also connected into the generated visual prompt node via image-in, while the mockup still receives visual-in. Added AI SDK v7 system-instructions splitter and migrated text/agent stream routes to pass trusted system prompts through top-level instructions. Verification: focused suite passed (39 tests), npm run lint passed with 0 errors and 3 existing warnings, npx tsc --noEmit still fails on existing repo-wide test type errors outside this change, npm run build passed outside sandbox.
+
+2026-12-22 backlog cleanup: all acceptance criteria were already checked with recorded verification; implementation is merged on master (latest 18d05f5). Full suite green again after TASK-092 (168 files / 1087 tests, tsc 0 errors). Closed without a new manual browser re-test.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Selected visual inputs are also wired into the generated visual prompt node; trusted system prompts use AI SDK top-level instructions. Closed in backlog cleanup 2026-12-22; see implementation notes for verification.
+<!-- SECTION:FINAL_SUMMARY:END -->

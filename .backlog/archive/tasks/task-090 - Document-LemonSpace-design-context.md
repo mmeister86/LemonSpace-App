@@ -1,10 +1,10 @@
 ---
-id: TASK-045
+id: TASK-090
 title: Document LemonSpace design context
 status: In Progress
 assignee: []
-created_date: '2026-05-05 19:43'
-updated_date: '2026-05-05 19:43'
+created_date: '2026-05-05T19:43:00Z'
+updated_date: '2026-12-22T10:01:40Z'
 labels:
   - design
   - documentation
@@ -40,4 +40,6 @@ Capture the project-level design context required by the impeccable design workf
 Repository scan found LemonSpace is a source-available creative workspace for AI-assisted campaign production with a node-based canvas, Convex realtime backend, credit/billing surfaces, media library, and AI generation/agent workflows.
 
 Existing visual system uses Tailwind CSS v4, ShadCN-style local primitives, Manrope via next/font, OKLCH design tokens, teal primary, warm sand/beige neutrals, and lemon yellow accents.
+
+2026-12-22 backlog cleanup: superseded. The Design Context (users, brand personality, aesthetic direction, design principles) now lives in CLAUDE.md under '## Design Context'; .impeccable.md and .github/copilot-instructions.md were never created and are no longer the target. Archived as superseded.
 <!-- SECTION:NOTES:END -->

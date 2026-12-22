@@ -1,11 +1,11 @@
 ---
 id: TASK-078
 title: Implement editable Instagram agent outputs feeding a live mockup
-status: In Progress
+status: Done
 assignee:
   - Codex
-created_date: '2026-06-09 10:31'
-updated_date: '2026-06-11 12:46'
+created_date: '2026-06-09T10:31:00Z'
+updated_date: '2026-12-22T10:01:33Z'
 labels:
   - agents
   - canvas
@@ -80,4 +80,12 @@ Implemented Instagram agent spawn provenance follow-up. Added optional edge `kin
 Incident follow-up after user reported the app was inaccessible. Root cause observed in dev logs: Server Component layout threw a Convex SSR auth lookup error (`NoAuthProvider`) while calling `getAuthUser()` only for Sentry user context. Fix: both authenticated layouts now treat `NoAuthProvider`/`Unauthenticated` from this Sentry lookup as recoverable, clear Sentry user, and continue rendering the app shell with the initial token. Added regression test `tests/authenticated-layout-auth-error.test.ts`. Verification: regression test passed; focused provenance + auth suite passed (8 files, 75 tests); `npm run lint` passed with the same 3 existing warnings; `git diff --check` passed; unsandboxed `curl -I http://localhost:3000/dashboard` reached Next and returned expected unauthenticated 307 redirect. `npx tsc --noEmit` still fails on pre-existing test type errors, with no new layout/provenance files reported.
 
 Crash follow-up: removed the redundant client-side canvases.get subscription from useCanvasData. canvasGraph.get now returns the canvas document alongside nodes/edges, so Canvas metadata comes from the bundled graph query and a slow optional canvases.get no longer trips the Canvas error boundary.
+
+2026-12-22 backlog cleanup: all acceptance criteria were already checked with recorded verification; implementation is merged on master (latest 18d05f5). Full suite green again after TASK-092 (168 files / 1087 tests, tsc 0 errors). Closed without a new manual browser re-test.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Instagram agent produces editable field nodes that feed a live instagram-post-mockup node through connection-policy-checked edges. Closed in backlog cleanup 2026-12-22; see implementation notes for verification.
+<!-- SECTION:FINAL_SUMMARY:END -->

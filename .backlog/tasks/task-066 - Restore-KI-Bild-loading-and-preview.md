@@ -1,10 +1,10 @@
 ---
 id: TASK-066
 title: Restore KI-Bild loading and preview
-status: In Progress
+status: Done
 assignee: []
-created_date: '2026-05-28 07:20'
-updated_date: '2026-05-28 07:55'
+created_date: '2026-05-28T07:20:00Z'
+updated_date: '2026-12-22T10:01:32Z'
 labels: []
 dependencies: []
 priority: high
@@ -46,4 +46,12 @@ Implemented AI image wrapper status forwarding, a done+storageId URL-resolving p
 Follow-up after manual report: direct KI-Bild output nodes now derive a preview URL from storageId via NEXT_PUBLIC_CONVEX_URL (/api/storage/:id) when data.url has not landed yet. Added regression coverage for storageId-only preview rendering and kept the unresolved-storage placeholder for cases where no Convex base URL is available. Verification: pnpm vitest run tests/ai-image-node.test.ts tests/prompt-node.test.ts components/canvas/__tests__/use-canvas-flow-reconciliation.test.ts passed (23 tests); pnpm lint components/canvas/nodes/ai-image-node.tsx tests/ai-image-node.test.ts components/onboarding/onboarding-provider.tsx passed; localhost:3000/canvas/j577mech12c6e1yhyybcv3bgph87knhf returned HTTP 307 to /auth/sign-in from the existing dev server. In-app browser automation remains unavailable because Playwright is not installed.
 
 Systematic debugging follow-up: Convex logs showed js7e9hax64009gdczb5dr2pfa987j86n was created, generated, stored, finalized successfully, and storage URL resolution ran successfully before the user deleted the node. The remaining UI risk was on the frontend preview path: the AI image node only trusted data.url/storageId, while downstream render preview can resolve a broader preview path, and local node-data pins could mask generated storage/url fields. Implemented preview candidate fallback (url, previewUrl, lastUploadUrl, imageUrl, storage fallback) with image-load failure fallback, plus reconciliation preservation for generated storage/url metadata. Verification: pnpm vitest run tests/ai-image-node.test.ts tests/prompt-node.test.ts components/canvas/__tests__/use-canvas-flow-reconciliation.test.ts passed (26 tests); pnpm lint components/canvas/nodes/ai-image-node.tsx components/canvas/canvas-flow-reconciliation-helpers.ts tests/ai-image-node.test.ts components/canvas/__tests__/use-canvas-flow-reconciliation.test.ts passed. Browser connector was not exposed in this session, so no automated browser screenshot check was possible.
+
+2026-12-22 backlog cleanup: all acceptance criteria were already checked with recorded verification; implementation is merged on master (latest 18d05f5). Full suite green again after TASK-092 (168 files / 1087 tests, tsc 0 errors). Closed without a new manual browser re-test.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+KI-Bild output nodes show loading state and resolve previews from storageId when data.url has not landed yet. Closed in backlog cleanup 2026-12-22; see implementation notes for verification.
+<!-- SECTION:FINAL_SUMMARY:END -->

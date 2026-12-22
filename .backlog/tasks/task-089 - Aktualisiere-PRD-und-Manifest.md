@@ -1,10 +1,10 @@
 ---
-id: TASK-044
+id: TASK-089
 title: Aktualisiere PRD und Manifest
-status: In Progress
+status: Done
 assignee: []
-created_date: '2026-05-08 09:15'
-updated_date: '2026-05-08 09:20'
+created_date: '2026-05-08T09:15:00Z'
+updated_date: '2026-12-22T10:01:34Z'
 labels: []
 dependencies: []
 priority: medium
@@ -37,4 +37,12 @@ PRD und Produkt-Manifest in .docs an den aktuellen Codebase-Stand und die besteh
 <!-- SECTION:NOTES:BEGIN -->
 PRD: Version auf v2.3/Mai 2026 gesetzt, Node-Taxonomie auf 7 Kategorien/36 technische Node-Typen aktualisiert, KI-Text/KI-Video/Agent/Transform/Mixer/Kommentar-Stand synchronisiert.
 Manifest: v2.3 synchronisiert, aktueller Node-Stand und bewusste Nicht-Ziele angepasst.
+
+2026-12-22 backlog cleanup: all acceptance criteria were already checked with recorded verification; implementation is merged on master (latest 18d05f5). Full suite green again after TASK-092 (168 files / 1087 tests, tsc 0 errors). Closed without a new manual browser re-test.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+PRD and Manifest synchronized to the node taxonomy (later superseded by v2.4 via TASK-067/068). Closed in backlog cleanup 2026-12-22; see implementation notes for verification.
+<!-- SECTION:FINAL_SUMMARY:END -->

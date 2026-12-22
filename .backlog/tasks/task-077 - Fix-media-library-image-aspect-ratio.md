@@ -1,10 +1,10 @@
 ---
 id: TASK-077
 title: Fix media library image aspect ratio
-status: In Progress
+status: Done
 assignee: []
-created_date: '2026-06-09 07:28'
-updated_date: '2026-06-09 07:30'
+created_date: '2026-06-09T07:28:00Z'
+updated_date: '2026-12-22T10:01:33Z'
 labels: []
 dependencies: []
 priority: high
@@ -39,4 +39,12 @@ Ensure image nodes selected from the media library use reliable intrinsic dimens
 Implementation started from user-approved plan. Remote task fetch failed inside sandbox due .git/FETCH_HEAD permission, but TASK-077 was created locally and will be maintained via backlog CLI.
 
 Implemented TDD fix for media-library image picks. RED verification: image-node regressions failed for missing/stale dimensions; media-library-dialog regression failed for missing resolvedOriginalUrl. GREEN verification: npm test -- components/canvas/__tests__/image-node.test.tsx components/media/__tests__/media-library-dialog.test.tsx passed 16 tests. Lint verification: npm run lint exited 0 with 3 pre-existing warnings in unrelated image-pipeline files. Task remains In Progress pending user manual confirmation before Done.
+
+2026-12-22 backlog cleanup: all acceptance criteria were already checked with recorded verification; implementation is merged on master (latest 18d05f5). Full suite green again after TASK-092 (168 files / 1087 tests, tsc 0 errors). Closed without a new manual browser re-test.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Media-library image picks carry resolved original URL and correct dimensions, fixing the image node aspect ratio. Closed in backlog cleanup 2026-12-22; see implementation notes for verification.
+<!-- SECTION:FINAL_SUMMARY:END -->

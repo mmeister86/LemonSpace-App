@@ -1,11 +1,11 @@
 ---
-id: TASK-060
+id: TASK-091
 title: Make node bypass toggles optimistic
-status: In Progress
+status: Done
 assignee:
   - '@Codex'
-created_date: '2026-05-18 21:07'
-updated_date: '2026-05-18 21:09'
+created_date: '2026-05-18T21:07:00Z'
+updated_date: '2026-12-22T10:01:34Z'
 labels: []
 dependencies: []
 priority: high
@@ -50,4 +50,12 @@ Verification run:
 - npm run lint exited 0 with the same three pre-existing warnings in unrelated WebGL/parity files.
 
 Task remains In Progress until explicit user confirmation to mark it Done.
+
+2026-12-22 backlog cleanup: all acceptance criteria were already checked with recorded verification; implementation is merged on master (latest 18d05f5). Full suite green again after TASK-092 (168 files / 1087 tests, tsc 0 errors). Closed without a new manual browser re-test.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Bypass toggle updates React Flow node data optimistically before queueing persistence. Closed in backlog cleanup 2026-12-22; see implementation notes for verification.
+<!-- SECTION:FINAL_SUMMARY:END -->
