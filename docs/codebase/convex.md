@@ -84,7 +84,14 @@ Diese Dateien werden durch Convex regeneriert.
 | `convex/ai_retry.ts` | Retry Wrapper für Image Generation. |
 | `convex/ai_node_data.ts` | Safe Node-Data-Record Helper. |
 | `convex/ai_utils.ts` | Compatibility Re-export von `assertNodeBelongsToCanvasOrThrow`. |
-| `convex/agents.ts` | Agent-Orchestrierung: `runAgent`/`resumeAgent`, Tool-Harness-Lauf (`runToolHarnessAgent`) inkl. Persistenz des Instagram-Post-Pakets, Streaming-Vorbereitung/-Abschluss für `app/api/ai-stream/agent` (`prepareAgentStream`, `finalizeAgentStreamSummary`), Status-/Tool-Trace-Mutations, Scheduling und Credit Flow. Der Analyze/Execute-Pfad mit Clarifications existiert weiter, wird aber nur für Definitionen ohne `tool-harness`-Runtime gewählt. |
+| `convex/agents.ts` | Agent-Orchestrierung: `runAgent`/`resumeAgent`, Tool-Harness-Lauf (`runToolHarnessAgent`) inkl. Persistenz des Instagram-Post-Pakets, Streaming-Vorbereitung/-Abschluss für `app/api/ai-stream/agent` (`prepareAgentStream`, `finalizeAgentStreamSummary`), Status-/Tool-Trace-Mutations, Scheduling und Credit Flow. Enthält nur noch Convex-registrierte Funktionen (stabile `api.agents.*`/`internal.agents.*`-Pfade); Helfer liegen in den `agent_*.ts`-Modulen. Der Analyze/Execute-Pfad mit Clarifications existiert weiter, wird aber nur für Definitionen ohne `tool-harness`-Runtime gewählt. |
+| `convex/agent_run_preparation.ts` | Run-Vorbereitung (aus `agents.ts` ausgelagert): verbundene Kontext-Nodes sammeln (inkl. Instagram-Feld-Whitelist), Agent-Definition/Modell/Tier auflösen, Credits reservieren (`prepareAgentRunOrThrow`). |
+| `convex/agent_run_data.ts` | Pure Run-Daten-Helfer: Normalisierung von Clarifications, Execution-Steps und Run-Events, Skeleton-/Completed-Output-Payloads, Fehler-Logging, `completeSuccessfulAgentRun` (Erfolg zuerst, Cleanup-Fehler nur loggen). |
+| `convex/agent_schemas.ts` | JSON-Schemas für den Legacy-Analyze/Execute-Pfad (`ANALYZE_SCHEMA`, `buildExecuteSchema`). |
+| `convex/agent_internal_api.ts` | Typisierte Sicht auf die von `agents.ts` genutzten `internal.*`-Funktionsreferenzen (`internalApi`), um zirkuläre Typinferenz der generierten API zu vermeiden. |
+| `convex/agent_node_helpers.ts` | Helfer für Nodes/Edges, die Agent-Harness-Mutations anlegen: Agent-Node-Lookup mit Canvas-Check, Provenance-Edges, Record-Feldleser, Mockup-Visual-Readiness. |
+| `convex/agent_instagram_package.ts` | Legt das Instagram-Post-Paket auf dem Canvas an (Feld-Nodes, optionaler Crop, Mockup, Provenance-Edges, policy-geprüfte Bindings); Handler-Logik von `agents.createInstagramHarnessPostPackage`. |
+| `convex/agent_instagram_harness_messages.ts` | Prompt-Aufbau (System-/User-Message aus Prompt-Segmenten) und Final-JSON-Parsing für den Instagram-Harness-Lauf. |
 | `convex/agent_instagram_harness.ts` | Pure Tool-Definitionen und Executor für den Instagram-Post-Agent-Harness (`read_connected_context`, `create_instagram_post_package`, max. ein Paket pro Run) sowie Aufbau der Artefakte: Feld-Nodes (Caption, Hashtags, CTA, Alt-Text, Visual Prompt), optionaler 4:5-Crop und Bindings zum Live-Mockup. |
 
 ## Provider-Integrationen

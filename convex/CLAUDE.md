@@ -24,6 +24,9 @@ Convex ist das vollständige Backend von LemonSpace: Datenbank, Realtime-Subscri
 | `pexels.ts` | Pexels Stock-Bilder API |
 | `freepik.ts` | Freepik Asset-Browser API + Video-Generierungs-Client |
 | `agents.ts` | Agent-Orchestrierung: Tool-Harness-Runs (aktiv), Legacy Analyze/Execute-Flow, Clarifications, Stream-Prepare/Finalize, Scheduler/Credits-Integration |
+| `agent_run_preparation.ts` / `agent_run_data.ts` | Aus `agents.ts` ausgelagerte Run-Vorbereitung (Kontext, Modell/Tier, Credit-Reservierung) bzw. pure Run-Daten-Helfer (Normalisierung, Output-Payloads) |
+| `agent_schemas.ts` / `agent_internal_api.ts` | Legacy Analyze/Execute-JSON-Schemas bzw. typisierte `internal.*`-Referenzen für `agents.ts` |
+| `agent_node_helpers.ts` / `agent_instagram_package.ts` / `agent_instagram_harness_messages.ts` | Node-/Edge-Helfer für Harness-Mutations, Instagram-Paket-Materialisierung, Instagram-Prompt-Aufbau + Final-Parsing |
 | `agent_instagram_harness.ts` | Tools des Instagram Post Agents (Kontext lesen, Text-/Prompt-Nodes, Post-Package mit Mockup-Bindings) |
 | `onboarding.ts` | Onboarding-Tour-Fortschritt und Milestones in `userSettings` |
 | `ai_utils.ts` | Gemeinsame Helpers für AI-Pipeline (z. B. `assertNodeBelongsToCanvasOrThrow`) |
@@ -112,7 +115,7 @@ Alle Node-Typen werden über Validators definiert: `phase1NodeTypeValidator`, `n
 
 ### Architekturgrenzen
 
-- Scheduling, Status-Mutationen und Credit-Flow bleiben in `agents.ts`.
+- Alle Convex-registrierten Agent-Funktionen (Scheduling, Status-Mutationen, Credit-Flow) bleiben in `agents.ts`, damit `api.agents.*`/`internal.agents.*`-Pfade stabil bleiben (laufende Scheduler-Jobs referenzieren sie). Pure Helfer und Handler-Logik liegen in `agent_*.ts`.
 - Prompt-Aufbau liegt in `lib/agent-prompting.ts` (`summarizeIncomingContext`, `buildAnalyzeMessages`, `buildExecuteMessages`).
 - Strukturvertraege und Normalisierung kommen aus `lib/agent-run-contract.ts`.
 - Agent-Metadaten, Regeln und Blueprints kommen aus `lib/agent-definitions.ts`.
