@@ -9,6 +9,13 @@
  */
 
 import type * as agent_instagram_harness from "../agent_instagram_harness.js";
+import type * as agent_instagram_harness_messages from "../agent_instagram_harness_messages.js";
+import type * as agent_instagram_package from "../agent_instagram_package.js";
+import type * as agent_internal_api from "../agent_internal_api.js";
+import type * as agent_node_helpers from "../agent_node_helpers.js";
+import type * as agent_run_data from "../agent_run_data.js";
+import type * as agent_run_preparation from "../agent_run_preparation.js";
+import type * as agent_schemas from "../agent_schemas.js";
 import type * as agents from "../agents.js";
 import type * as ai from "../ai.js";
 import type * as ai_errors from "../ai_errors.js";
@@ -65,6 +72,13 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   agent_instagram_harness: typeof agent_instagram_harness;
+  agent_instagram_harness_messages: typeof agent_instagram_harness_messages;
+  agent_instagram_package: typeof agent_instagram_package;
+  agent_internal_api: typeof agent_internal_api;
+  agent_node_helpers: typeof agent_node_helpers;
+  agent_run_data: typeof agent_run_data;
+  agent_run_preparation: typeof agent_run_preparation;
+  agent_schemas: typeof agent_schemas;
   agents: typeof agents;
   ai: typeof ai;
   ai_errors: typeof ai_errors;

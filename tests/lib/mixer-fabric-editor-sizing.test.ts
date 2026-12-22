@@ -34,7 +34,7 @@ describe("fitMixerFabricEditorDimensions", () => {
     ).toEqual({ width: 800, height: 450 });
   });
 
-  it("anchors Fabric layer objects by their top-left corner", () => {
+  it("anchors Fabric layer objects by their frame center", () => {
     expect(
       buildMixerFabricLayerObjectOptions({
         layer: {
@@ -46,6 +46,8 @@ describe("fitMixerFabricEditorDimensions", () => {
           rotation: 0,
           opacity: 100,
           locked: false,
+          visible: true,
+          blendMode: "normal",
         },
         editorSize: { width: 320, height: 240 },
       }),
@@ -53,10 +55,10 @@ describe("fitMixerFabricEditorDimensions", () => {
       frameWidth: 320,
       frameHeight: 240,
       shared: {
-        left: 0,
-        top: 0,
-        originX: "left",
-        originY: "top",
+        left: 160,
+        top: 120,
+        originX: "center",
+        originY: "center",
       },
     });
   });

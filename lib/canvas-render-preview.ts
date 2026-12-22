@@ -59,6 +59,8 @@ export type MixerImageLayerSource = {
   url: string;
   width?: number;
   height?: number;
+  /** Pipeline of a render input, applied to `url` before compositing. */
+  steps?: PipelineStep[];
 };
 
 export type MixerTextLayerSource = {
@@ -196,7 +198,7 @@ const DEFAULT_FORMAT: RenderFormatOption = "png";
 const DEFAULT_JPEG_QUALITY = 90;
 const MIN_CUSTOM_DIMENSION = 1;
 const MAX_CUSTOM_DIMENSION = 16_384;
-const MIXER_RENDER_SIZING_HASH_VERSION = 2;
+const MIXER_RENDER_SIZING_HASH_VERSION = 3;
 
 function sanitizeDimension(value: unknown): number | undefined {
   if (typeof value !== "number" || !Number.isFinite(value)) {
@@ -254,17 +256,12 @@ function resolveNodeDimension(
   );
 }
 
-function resolveImageLayerSourceDimensions(
-  node: CanvasGraphNodeLike,
-): { width: number; height: number } | null {
-  return resolveMixerSourceStageSize(node);
-}
-
 function imageLayerSourceFromNode(
   node: CanvasGraphNodeLike,
   url: string,
+  graph?: CanvasGraphSnapshot,
 ): MixerImageLayerSource {
-  const dimensions = resolveImageLayerSourceDimensions(node);
+  const dimensions = resolveMixerSourceStageSize(node, graph);
   return {
     kind: "image",
     url,
@@ -568,7 +565,10 @@ function resolveMixerLayerSourceFromNode(args: {
       return null;
     }
     if (preview.sourceUrl) {
-      return imageLayerSourceFromNode(args.node, preview.sourceUrl);
+      return {
+        ...imageLayerSourceFromNode(args.node, preview.sourceUrl, args.graph),
+        ...(preview.steps.length > 0 ? { steps: preview.steps } : {}),
+      };
     }
 
     const directRenderUrl = resolveRenderOutputUrl(args.node, {
@@ -642,7 +642,7 @@ function mergeLayersWithIncomingHandles(args: {
     seen.add(handle);
     layers.push(createDefaultMixerLayerData(handle, layers.length, {
       stage: args.stage,
-      sourceSize: sourceNode ? resolveMixerSourceStageSize(sourceNode) : null,
+      sourceSize: sourceNode ? resolveMixerSourceStageSize(sourceNode, args.graph) : null,
     }));
   }
 
@@ -656,12 +656,12 @@ function resolveRenderMixerLayerSourcesFromGraph(args: {
 }): RenderPreviewSourceComposition | null {
   const normalized = normalizeMixerLayerCompositionData(args.node.data);
   const incomingEdges = args.graph.incomingEdgesByTarget.get(args.node.id) ?? [];
+  // The persisted stage only caches the layer-in size, so the live source wins.
   const stage =
-    normalized.stage ??
     resolveMixerBaseStageFromGraph({
       incomingEdges,
       graph: args.graph,
-    });
+    }) ?? normalized.stage;
   const normalizedLayers = mergeLayersWithIncomingHandles({
     layers: normalized.layers,
     incomingEdges,
@@ -717,7 +717,7 @@ function resolveRenderMixerLayerSourcesFromGraph(args: {
   };
 }
 
-function resolveRenderMixerCompositionFromGraph(args: {
+export function resolveMixerCompositionFromGraph(args: {
   node: CanvasGraphNodeLike;
   graph: CanvasGraphSnapshot;
   sourceQuality?: RenderPreviewSourceQuality;
@@ -1026,7 +1026,7 @@ export function resolveRenderPreviewInputFromGraph(args: {
   }
 
   if (renderInputNode?.type === "mixer") {
-    const sourceComposition = resolveRenderMixerCompositionFromGraph({
+    const sourceComposition = resolveMixerCompositionFromGraph({
       node: renderInputNode,
       graph: args.graph,
       sourceQuality: args.sourceQuality,

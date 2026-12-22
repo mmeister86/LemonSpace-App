@@ -86,6 +86,45 @@ export function partitionPipelineSteps(steps: readonly PipelineStep[]): {
   return { geometrySteps, tonalSteps };
 }
 
+type Size = { width: number; height: number };
+
+function resolveCropStepRects(size: Size, step: PipelineStep) {
+  const normalized = normalizeCropResizeStepParams(step.params);
+  const sourceX = Math.max(0, Math.floor(normalized.cropRect.x * size.width));
+  const sourceY = Math.max(0, Math.floor(normalized.cropRect.y * size.height));
+  const maxSourceWidth = Math.max(1, size.width - sourceX);
+  const maxSourceHeight = Math.max(1, size.height - sourceY);
+  const sourceWidth = Math.max(
+    1,
+    Math.min(maxSourceWidth, Math.round(normalized.cropRect.width * size.width)),
+  );
+  const sourceHeight = Math.max(
+    1,
+    Math.min(maxSourceHeight, Math.round(normalized.cropRect.height * size.height)),
+  );
+
+  return {
+    sourceX,
+    sourceY,
+    sourceWidth,
+    sourceHeight,
+    targetWidth: normalized.resize?.width ?? sourceWidth,
+    targetHeight: normalized.resize?.height ?? sourceHeight,
+  };
+}
+
+/** Size of a source after its geometry steps, without touching any pixels. */
+export function computeGeometryOutputSize(size: Size, steps: readonly PipelineStep[]): Size {
+  return steps.reduce<Size>((current, step) => {
+    if (step.type !== "crop") {
+      return current;
+    }
+
+    const rects = resolveCropStepRects(current, step);
+    return { width: rects.targetWidth, height: rects.targetHeight };
+  }, size);
+}
+
 export function applyGeometryStepsToSource(options: ApplyGeometryStepsOptions): GeometryTransformResult {
   throwIfAborted(options.signal);
 
@@ -107,22 +146,8 @@ export function applyGeometryStepsToSource(options: ApplyGeometryStepsOptions): 
       continue;
     }
 
-    const normalized = normalizeCropResizeStepParams(step.params);
-    const sourceX = Math.max(0, Math.floor(normalized.cropRect.x * currentWidth));
-    const sourceY = Math.max(0, Math.floor(normalized.cropRect.y * currentHeight));
-    const maxSourceWidth = Math.max(1, currentWidth - sourceX);
-    const maxSourceHeight = Math.max(1, currentHeight - sourceY);
-    const sourceWidth = Math.max(
-      1,
-      Math.min(maxSourceWidth, Math.round(normalized.cropRect.width * currentWidth)),
-    );
-    const sourceHeight = Math.max(
-      1,
-      Math.min(maxSourceHeight, Math.round(normalized.cropRect.height * currentHeight)),
-    );
-
-    const targetWidth = normalized.resize?.width ?? sourceWidth;
-    const targetHeight = normalized.resize?.height ?? sourceHeight;
+    const { sourceX, sourceY, sourceWidth, sourceHeight, targetWidth, targetHeight } =
+      resolveCropStepRects({ width: currentWidth, height: currentHeight }, step);
 
     const next = createCanvasContext(targetWidth, targetHeight);
     next.context.drawImage(

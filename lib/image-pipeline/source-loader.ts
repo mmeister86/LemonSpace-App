@@ -11,6 +11,7 @@ import {
   type EditorJsRichTextData,
 } from "@/lib/canvas-rich-text";
 import { computeVisibleMixerContentRect } from "@/lib/mixer-crop-layout";
+import { renderPipelineToCanvas } from "@/lib/image-pipeline/pipeline-canvas";
 
 export const SOURCE_BITMAP_CACHE_MAX_ENTRIES = 32;
 
@@ -572,7 +573,12 @@ async function loadMixerLayerBitmap(
     throw new Error("Mixer composition source is required.");
   }
 
-  return await loadSourceBitmap(sourceUrl, { signal });
+  const bitmap = await loadSourceBitmap(sourceUrl, { signal });
+  if (source?.kind !== "image" || !source.steps?.length) {
+    return bitmap;
+  }
+
+  return await createImageBitmap(renderPipelineToCanvas(bitmap, source.steps, signal));
 }
 
 type LoadedMixerLayer = {
