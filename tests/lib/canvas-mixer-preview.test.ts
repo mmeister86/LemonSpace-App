@@ -1015,3 +1015,28 @@ describe("mixer render inputs and stage", () => {
     expect(input.sourceComposition?.layers?.[0]?.source).toEqual(expectedSource);
   });
 });
+
+describe("resolveMixerPreview with every layer hidden", () => {
+  it("is not ready, because there is nothing to show", () => {
+    const state = resolveMixerPreviewFromGraph({
+      nodeId: "mixer",
+      graph: buildGraphSnapshot(
+        [
+          { id: "base", type: "image", data: { url: "https://cdn.example.com/base.png" } },
+          {
+            id: "mixer",
+            type: "mixer",
+            data: {
+              mixerVersion: 2,
+              stage: null,
+              layers: [{ id: "a", handleId: "layer-in", x: 0, y: 0, width: 1, height: 1, visible: false }],
+            },
+          },
+        ],
+        [{ source: "base", target: "mixer", targetHandle: "layer-in" }],
+      ),
+    });
+
+    expect(state.status).toBe("partial");
+  });
+});

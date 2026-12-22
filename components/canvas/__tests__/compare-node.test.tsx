@@ -579,6 +579,54 @@ describe("CompareNode render preview inputs", () => {
     expect(markup).toContain('data-top="55%"');
   });
 
+  it("shows a layer mixer through the same composition as the export", () => {
+    storeState.nodes = [
+      { id: "base-image", type: "image", data: { url: "https://cdn.example.com/base.png" } },
+      { id: "overlay-image", type: "asset", data: { url: "https://cdn.example.com/overlay.png" } },
+      {
+        id: "mixer-1",
+        type: "mixer",
+        data: {
+          mixerVersion: 2,
+          stage: null,
+          layers: [
+            { id: "base", handleId: "layer-in", x: 0, y: 0, width: 1, height: 1 },
+            { id: "top", handleId: "layer-in-2", x: 0.1, y: 0.2, width: 0.5, height: 0.5, rotation: 30 },
+          ],
+        },
+      },
+    ];
+    storeState.edges = [
+      { id: "e1", source: "base-image", target: "mixer-1", targetHandle: "layer-in" },
+      { id: "e2", source: "overlay-image", target: "mixer-1", targetHandle: "layer-in-2" },
+      { id: "e3", source: "mixer-1", target: "compare-1", targetHandle: "left" },
+    ];
+
+    renderCompareNode({
+      id: "compare-1",
+      data: { leftUrl: "https://cdn.example.com/base.png" },
+      selected: false,
+      type: "compare",
+      width: 500,
+      height: 380,
+    });
+
+    const surfaceProps = compareSurfaceSpy.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(surfaceProps.finalUrl).toBeUndefined();
+    expect(surfaceProps.mixerPreviewState).toBeUndefined();
+    expect(surfaceProps.previewInput).toMatchObject({
+      sourceUrl: null,
+      steps: [],
+      sourceComposition: {
+        kind: "mixer",
+        layers: [
+          { handleId: "layer-in", source: { url: "https://cdn.example.com/base.png" } },
+          { handleId: "layer-in-2", rotation: 30 },
+        ],
+      },
+    });
+  });
+
   it("passes the measured compare surface size to mixer previews instead of the full node box", async () => {
     storeState.nodes = [
       {

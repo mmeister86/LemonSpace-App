@@ -717,7 +717,7 @@ function resolveRenderMixerLayerSourcesFromGraph(args: {
   };
 }
 
-function resolveRenderMixerCompositionFromGraph(args: {
+export function resolveMixerCompositionFromGraph(args: {
   node: CanvasGraphNodeLike;
   graph: CanvasGraphSnapshot;
   sourceQuality?: RenderPreviewSourceQuality;
@@ -1026,7 +1026,7 @@ export function resolveRenderPreviewInputFromGraph(args: {
   }
 
   if (renderInputNode?.type === "mixer") {
-    const sourceComposition = resolveRenderMixerCompositionFromGraph({
+    const sourceComposition = resolveMixerCompositionFromGraph({
       node: renderInputNode,
       graph: args.graph,
       sourceQuality: args.sourceQuality,

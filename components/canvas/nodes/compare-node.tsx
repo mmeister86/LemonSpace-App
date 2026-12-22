@@ -18,6 +18,7 @@ import {
 import { useCanvasGraph } from "@/components/canvas/canvas-graph-context";
 import { useZoomAwarePreviewQuality } from "@/components/canvas/use-zoom-aware-preview-quality";
 import {
+  resolveMixerCompositionFromGraph,
   resolveRenderPipelineHash,
   resolveRenderPreviewInputFromGraph,
   type RenderPreviewInput,
@@ -148,19 +149,30 @@ export default function CompareNode({ id, data, selected, width, height }: NodeP
       }
 
       if (sourceNode && sourceNode.type === "mixer") {
-        const mixerPreview = resolveMixerPreviewFromGraph({
-          nodeId: sourceNode.id,
+        const composition = resolveMixerCompositionFromGraph({
+          node: sourceNode,
           graph,
           sourceQuality,
         });
 
-        if (mixerPreview.status === "ready") {
-          mixerPreviewState = mixerPreview;
+        if (composition?.layers) {
+          // Layer mixers are composited by the same code as the export.
+          previewInput = { sourceUrl: null, sourceComposition: composition, steps: [] };
+        } else {
+          const mixerPreview = resolveMixerPreviewFromGraph({
+            nodeId: sourceNode.id,
+            graph,
+            sourceQuality,
+          });
+
+          if (mixerPreview.status === "ready") {
+            mixerPreviewState = mixerPreview;
+          }
         }
       }
 
       const visibleFinalUrl =
-        sourceNode?.type === "mixer" && mixerPreviewState ? undefined : finalUrl;
+        sourceNode?.type === "mixer" && (mixerPreviewState || previewInput) ? undefined : finalUrl;
 
       if (visibleFinalUrl) {
         return {

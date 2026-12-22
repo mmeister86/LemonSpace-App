@@ -189,8 +189,8 @@ render:      300 × 420    mixer:        360 × 460
 
 ### Compare-Integration
 
-- `compare` versteht `mixer`-Outputs ueber `lib/canvas-mixer-preview.ts`.
-- Die Vorschau wird fuer V2 als Layer-Komposition aufgeloest (inkl. Stage, Z-Order, Crop, Blend, Opacity und Text-Layern).
+- Layer-Mixer gehen als `sourceComposition` durch die Pipeline-Preview von `compare` und werden damit von demselben Code komponiert wie der Bake (Stage, Z-Order, Crop, Rotation, Blend, Opacity, Text, Render-Inputs).
+- Alte Zwei-Input-Mixer ohne `layers` nutzen weiter `lib/canvas-mixer-preview.ts` (`baseUrl`/`overlayUrl`).
 
 ### Render-Bake-Pfad
 

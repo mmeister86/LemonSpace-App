@@ -301,7 +301,8 @@ export function resolveMixerPreviewFromGraph(args: {
     if (resolved.layers.length > 0) {
       const visibleCount = resolved.layers.filter((layer) => layer.visible).length;
       return {
-        status: visibleCount === resolved.expectedVisibleCount ? "ready" : "partial",
+        status:
+          visibleCount > 0 && visibleCount === resolved.expectedVisibleCount ? "ready" : "partial",
         stage,
         layers: resolved.layers,
         ...normalized,
