@@ -99,6 +99,9 @@ export type CanvasSyncOpPayloadByType = {
     clientRequestId: string;
   };
   moveNode: { nodeId: Id<"nodes">; positionX: number; positionY: number };
+  batchMoveNodes: {
+    moves: { nodeId: Id<"nodes">; positionX: number; positionY: number }[];
+  };
   setNodeParent: {
     nodeId: Id<"nodes">;
     parentId?: Id<"nodes">;

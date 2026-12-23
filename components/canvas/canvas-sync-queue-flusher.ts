@@ -36,6 +36,9 @@ export type CanvasSyncQueueDispatchHandlers = {
     payload: CanvasSyncOpPayloadByType["splitEdgeAtExistingNode"],
   ) => Promise<unknown>;
   moveNode: (payload: CanvasSyncOpPayloadByType["moveNode"]) => Promise<unknown>;
+  batchMoveNodes: (
+    payload: CanvasSyncOpPayloadByType["batchMoveNodes"],
+  ) => Promise<unknown>;
   setNodeParent: (
     payload: CanvasSyncOpPayloadByType["setNodeParent"],
   ) => Promise<unknown>;
@@ -143,6 +146,8 @@ export async function dispatchCanvasSyncQueueOp(
     handlers.onEdgeTopologyChanged();
   } else if (op.type === "moveNode") {
     await handlers.moveNode(op.payload);
+  } else if (op.type === "batchMoveNodes") {
+    await handlers.batchMoveNodes(op.payload);
   } else if (op.type === "setNodeParent") {
     await handlers.setNodeParent(op.payload);
   } else if (op.type === "resizeNode") {
