@@ -38,7 +38,7 @@ For file-by-file documentation, start at
 
 | Area | Technology |
 |------|------------|
-| App | Next.js 16.2.1, React 19.2, TypeScript 5 |
+| App | Next.js 16.5.3, React 19.3, TypeScript 5 |
 | Styling | Tailwind CSS v4, ShadCN-style local UI primitives, lucide-react |
 | Canvas | `@xyflow/react`, `@dnd-kit`, local sync/reconciliation helpers |
 | Backend | Convex queries, mutations, actions, storage, scheduler, HTTP routes |

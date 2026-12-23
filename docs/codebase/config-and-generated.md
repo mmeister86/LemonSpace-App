@@ -6,7 +6,7 @@ Diese Seite trennt manuell gepflegte Projektkonfiguration von generierten, insta
 
 | Datei | Verantwortung |
 |-------|---------------|
-| `package.json` | Projekt-Metadaten, Scripts (`dev`, `dev:strict`, `build`, `start`, `lint`, `test`, `test:watch`) und Dependencies: Next 16.2.1, React 19.2.4, Convex, Better Auth, Sentry, Tailwind v4, Vitest, `ioredis` (Rate Limiting); AI SDK `ai` + `@openrouter/ai-sdk-provider` (Next.js-Streaming-Routen `app/api/ai-stream/*`), `fabric` (Mixer-Layer-Editor), `@dagrejs/dagre` (Canvas Auto-Layout), `nextstepjs` (Onboarding-Touren), `motion` (Kibo-UI Comparison). |
+| `package.json` | Projekt-Metadaten, Scripts (`dev`, `dev:strict`, `build`, `start`, `lint`, `test`, `test:watch`) und Dependencies: Next 16.5.3, React 19.3.1, Convex, Better Auth, Sentry, Tailwind v4, Vitest, `ioredis` (Rate Limiting); AI SDK `ai` + `@openrouter/ai-sdk-provider` (Next.js-Streaming-Routen `app/api/ai-stream/*`), `fabric` (Mixer-Layer-Editor), `@dagrejs/dagre` (Canvas Auto-Layout), `nextstepjs` (Onboarding-Touren), `motion` (Kibo-UI Comparison). |
 | `pnpm-lock.yaml` | Lockfile; automatisch durch pnpm gepflegt. |
 | `next.config.ts` | Next Config mit `next-intl`, Sentry Wrapper (Org/Project fest auf `lemonspace`), Turbopack Root, dev-only StrictMode-Suppression, Remote Image Patterns. |
 | `tsconfig.json` | Strict TypeScript, Bundler Module Resolution, `@/*` Alias, Includes für `.next/types` und `.next/dev/types`. |

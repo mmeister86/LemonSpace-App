@@ -14,12 +14,9 @@ const nextConfig: NextConfig = {
   reactStrictMode:
     process.env.NEXT_DEV_SUPPRESS_HYDRATION === "1" ? false : null,
   images: {
+    // Nur das eigene Convex-Backend. Keine Wildcards wie `*.convex.cloud`: dort
+    // kann jeder Dateien ablegen, die der Image Optimizer dann verarbeitet.
     remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "*.convex.cloud",
-        pathname: "/**",
-      },
       {
         protocol: "https",
         hostname: "api.lemonspace.io",
