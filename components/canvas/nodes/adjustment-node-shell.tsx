@@ -18,7 +18,10 @@ import {
 import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
 import AdjustmentPreview from "@/components/canvas/nodes/adjustment-preview";
 import BaseNodeWrapper from "@/components/canvas/nodes/base-node-wrapper";
-import { useNodeLocalData } from "@/components/canvas/nodes/use-node-local-data";
+import {
+  NODE_SLIDER_SAVE_DELAY_MS,
+  useNodeLocalData,
+} from "@/components/canvas/nodes/use-node-local-data";
 import type { Id } from "@/convex/_generated/dataModel";
 import { preserveNodeFavorite } from "@/lib/canvas-node-favorite";
 import {
@@ -462,7 +465,7 @@ export function AdjustmentNodeBody<TData extends AdjustmentData>({
     nodeId: id,
     data,
     normalize: normalizeData,
-    saveDelayMs: 16,
+    saveDelayMs: NODE_SLIDER_SAVE_DELAY_MS,
     onSave: (next) =>
       queueNodeDataUpdate({
         nodeId: id as Id<"nodes">,

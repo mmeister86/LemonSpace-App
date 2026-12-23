@@ -5,10 +5,13 @@
  * Renders and manages the Canvas use node local data node. Keep node-local UI state separate from persisted node data and use shared wrappers/handles for policy parity.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useCanvasGraphPreviewOverrides } from "@/components/canvas/canvas-graph-context";
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
+
+/** Pause after the last slider/crop tick before the change is persisted. */
+export const NODE_SLIDER_SAVE_DELAY_MS = 250;
 
 function hashNodeData(value: unknown): string {
   return JSON.stringify(value);
@@ -162,10 +165,18 @@ export function useNodeLocalData<T>({
     };
   }, [clearPreviewNodeDataOverride, data, debugLabel, nodeId, normalize, previewOverrideEnabled]);
 
+  // Layout-effect cleanups run before passive ones, so the pending save is
+  // flushed before the debounce hook's own unmount cleanup can touch its timer.
+  // A no-op when nothing is pending.
+  useLayoutEffect(() => {
+    return () => {
+      queueSave.flush();
+    };
+  }, [queueSave]);
+
   useEffect(() => {
     return () => {
       isMountedRef.current = false;
-      queueSave.cancel();
       if (previewOverrideEnabled) {
         clearPreviewNodeDataOverride(nodeId);
       }

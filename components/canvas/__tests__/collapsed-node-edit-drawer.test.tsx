@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CanvasGraphProvider } from "@/components/canvas/canvas-graph-context";
 import type { Id } from "@/convex/_generated/dataModel";
+import { NODE_SLIDER_SAVE_DELAY_MS } from "@/components/canvas/nodes/use-node-local-data";
 import { CanvasSyncProvider } from "@/components/canvas/canvas-sync-context";
 
 const mocks = vi.hoisted(() => ({
@@ -546,7 +547,7 @@ describe("CollapsedNodeEditDrawer", () => {
       dispatchPointerEvent("pointerdown", 10, 10);
       dispatchPointerEvent("pointermove", 30, 20);
       dispatchPointerEvent("pointerup", 30, 20);
-      await new Promise((resolve) => window.setTimeout(resolve, 60));
+      await new Promise((resolve) => window.setTimeout(resolve, NODE_SLIDER_SAVE_DELAY_MS + 60));
     });
 
     expect(mocks.queueNodeDataUpdate).toHaveBeenCalledWith({

@@ -46,6 +46,12 @@ const debouncedUpdate = useDebouncedCallback(() => {
 }, 300)
 ```
 
+Der Rückgabewert ist die debouncte Funktion mit zwei Zusatzmethoden:
+- `flush()` — führt einen anstehenden Aufruf sofort mit den zuletzt übergebenen Argumenten aus; No-op, wenn nichts ansteht.
+- `cancel()` — verwirft einen anstehenden Aufruf.
+
+`flush()` ist für Unmount-Cleanups gedacht, bei denen eine ausstehende Änderung nicht verloren gehen darf (z. B. `use-node-local-data.ts`). Der Unmount-Cleanup des Hooks selbst stoppt nur den Timer und führt nichts aus; deshalb `flush()` in einem `useLayoutEffect`-Cleanup aufrufen (läuft vor den Passive-Effect-Cleanups).
+
 ---
 
 ### `use-dashboard-snapshot.ts`
