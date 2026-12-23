@@ -26,12 +26,9 @@ jobs:
         with:
           persist-credentials: false
 
+      # Uses the pnpm version from `packageManager` in package.json, like Coolify.
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
-        with:
-          # If a `packageManager` field is ever added to package.json, remove this
-          # input: the action fails when the two disagree.
-          version: 12
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
