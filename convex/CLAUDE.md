@@ -98,7 +98,7 @@ Alle Node-Typen werden über Validators definiert: `phase1NodeTypeValidator`, `n
 
 **`dailyUsage`** — Täglicher Zähler pro User für Abuse-Prevention. Key: `userId + date (ISO)`.
 
-**`mediaItems`** — Persistierte Media-Library pro User. Felder: `ownerId`, `kind` (`image|video|asset`), `source` (`upload|ai-image|ai-video|freepik-asset|pexels-video`), `dedupeKey`, `title`, `filename`, `mimeType`, `storageId`, `previewStorageId`, `originalUrl`, `previewUrl`, `sourceUrl`, `providerAssetId`, `width`, `height`, `durationSeconds`, `metadata`, `firstSourceCanvasId`, `firstSourceNodeId`, `createdAt`, `updatedAt`, `lastUsedAt`. Index: `by_owner_updated`, `by_owner_kind_updated`, `by_owner_dedupe`.
+**`mediaItems`** — Persistierte Media-Library pro User. Felder: `ownerId`, `kind` (`image|video|asset`), `source` (`upload|ai-image|ai-video|freepik-asset|pexels-video`), `dedupeKey`, `title`, `filename`, `mimeType`, `storageId`, `previewStorageId`, `originalUrl`, `previewUrl`, `sourceUrl`, `providerAssetId`, `width`, `height`, `durationSeconds`, `metadata`, `firstSourceCanvasId`, `firstSourceNodeId`, `createdAt`, `updatedAt`, `lastUsedAt`. Index: `by_owner_updated`, `by_owner_kind_updated`, `by_owner_dedupe`, `by_owner_storage`, `by_owner_preview_storage` (Punkt-Lookups zur Ownership-Prüfung in `batchGetUrlsForUserMedia`).
 
 **`webhookIdempotencyEvents`** — Idempotenz-Layer für Webhook-Events. Felder: `provider` (`polar`), `scope` (`topup_paid|subscription_activated_cycle|subscription_revoked`), `idempotencyKey`, `userId`, `polarOrderId?`, `polarSubscriptionId?`, `createdAt`. Index: `by_provider_key`, `by_user`.
 

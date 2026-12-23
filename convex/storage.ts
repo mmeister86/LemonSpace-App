@@ -8,7 +8,7 @@ import { v } from "convex/values";
 import { requireAuth } from "./helpers";
 import type { Id } from "./_generated/dataModel";
 import { requireOwnedCanvas } from "./authz_helpers";
-import { collectOwnedMediaStorageIds, upsertMediaItemByOwnerAndDedupe } from "./media";
+import { upsertMediaItemByOwnerAndDedupe } from "./media";
 import { buildStoredMediaDedupeKey } from "../lib/media-archive";
 
 const STORAGE_URL_BATCH_SIZE = 12;
@@ -197,11 +197,28 @@ export const batchGetUrlsForUserMedia = mutation({
       return {};
     }
 
-    const mediaItems = await ctx.db
-      .query("mediaItems")
-      .withIndex("by_owner_updated", (q) => q.eq("ownerId", user.userId))
-      .collect();
-    const ownedStorageIds = collectOwnedMediaStorageIds(mediaItems);
+    const ownedStorageIds = new Set<Id<"_storage">>();
+    await Promise.all(
+      [...new Set(storageIds)].map(async (storageId) => {
+        const byStorage = await ctx.db
+          .query("mediaItems")
+          .withIndex("by_owner_storage", (q) =>
+            q.eq("ownerId", user.userId).eq("storageId", storageId),
+          )
+          .first();
+        const owned =
+          byStorage ??
+          (await ctx.db
+            .query("mediaItems")
+            .withIndex("by_owner_preview_storage", (q) =>
+              q.eq("ownerId", user.userId).eq("previewStorageId", storageId),
+            )
+            .first());
+        if (owned) {
+          ownedStorageIds.add(storageId);
+        }
+      }),
+    );
     const { verifiedStorageIds, rejectedStorageIds } = verifyOwnedStorageIds(
       storageIds,
       ownedStorageIds,
