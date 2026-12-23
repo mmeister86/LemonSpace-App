@@ -142,4 +142,45 @@ describe("useDashboardMediaPreviewUrls", () => {
     await render(makeSnapshot(["a"], 10));
     expect(resolveMock).toHaveBeenCalledTimes(2);
   });
+
+  it("resolves the earlier id set again after a failed resolution of another one", async () => {
+    resolveMock.mockResolvedValueOnce({ a: "url_a" });
+    resolveMock.mockRejectedValueOnce(new Error("boom"));
+    resolveMock.mockResolvedValueOnce({ a: "url_a" });
+    mount();
+
+    await render(makeSnapshot(["a"]));
+    await render(makeSnapshot(["a", "b"]));
+    expect(latest.current?.error).toBe("boom");
+    expect(latest.current?.urlMap).toEqual({});
+
+    await render(makeSnapshot(["a"]));
+    expect(resolveMock).toHaveBeenCalledTimes(3);
+    expect(latest.current?.error).toBeNull();
+    expect(latest.current?.urlMap).toEqual({ a: "url_a" });
+  });
+
+  it("stops resolving when the id set changes back while another request is in flight", async () => {
+    resolveMock.mockResolvedValueOnce({ a: "url_a" });
+    mount();
+    await render(makeSnapshot(["a"]));
+
+    let finish: (value: Record<string, string>) => void = () => {};
+    resolveMock.mockReturnValueOnce(
+      new Promise<Record<string, string>>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await render(makeSnapshot(["a", "b"]));
+    expect(latest.current?.isResolving).toBe(true);
+
+    resolveMock.mockResolvedValueOnce({ a: "url_a" });
+    await render(makeSnapshot(["a"]));
+    await act(async () => {
+      finish({ a: "url_a", b: "url_b" });
+    });
+
+    expect(latest.current?.isResolving).toBe(false);
+    expect(latest.current?.urlMap).toEqual({ a: "url_a" });
+  });
 });

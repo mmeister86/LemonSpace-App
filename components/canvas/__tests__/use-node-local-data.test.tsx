@@ -412,7 +412,7 @@ describe("useNodeLocalData preview overrides", () => {
   it.each([
     ["removed from the store before unmount", true, 0],
     ["still in the store at unmount", false, 1],
-  ])("pending change, node %s: saves %i time(s)", async (_name, removeFromStore, expectedSaves) => {
+  ])("pending change, node %s", async (_name, removeFromStore, expectedSaves) => {
     vi.useFakeTimers();
     const onSave = vi.fn(async () => undefined);
     const data = { exposure: 0.2, label: "persisted" };

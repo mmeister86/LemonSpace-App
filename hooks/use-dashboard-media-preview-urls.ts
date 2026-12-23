@@ -67,6 +67,9 @@ export function useDashboardMediaPreviewUrls(
         return;
       }
 
+      // From here on the url map no longer belongs to the previously resolved
+      // key, so returning to that key must resolve again.
+      resolvedKeyRef.current = null;
       inFlightKeyRef.current = key;
       setIsResolving(true);
       setError(null);
