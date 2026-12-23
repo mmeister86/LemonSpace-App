@@ -241,7 +241,7 @@ export function CropNodeBody({
   );
   const previewAreaRef = useRef<HTMLDivElement | null>(null);
   const interactionRef = useRef<CropInteractionState | null>(null);
-  const { localData, updateLocalData } = useNodeLocalData<CropNodeData>({
+  const { localData, updateLocalData, flushPendingSave } = useNodeLocalData<CropNodeData>({
     nodeId: id,
     data,
     normalize: normalizeData,
@@ -421,7 +421,9 @@ export function CropNodeBody({
     event.stopPropagation();
     event.currentTarget.releasePointerCapture?.(pointerId);
     interactionRef.current = null;
-  }, []);
+    // Save the finished drag now so it is the action undo reverts.
+    flushPendingSave();
+  }, [flushPendingSave]);
 
   return (
       <div className="space-y-3 p-3">

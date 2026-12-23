@@ -34,6 +34,7 @@ const latestHookRef: {
         applyLocalData: (next: AdjustmentData) => void;
         updateLocalData: (updater: (current: AdjustmentData) => AdjustmentData) => void;
         localData: AdjustmentData;
+        flushPendingSave: () => void;
       }
     | null;
 } = { current: null };
@@ -49,7 +50,7 @@ const canvasGraphSetOverrideRef: {
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function HookHarness({ nodeId, data, onSave }: HookHarnessProps) {
-  const { localData, applyLocalData, updateLocalData } = useNodeLocalData<AdjustmentData>({
+  const { localData, applyLocalData, updateLocalData, flushPendingSave } = useNodeLocalData<AdjustmentData>({
     nodeId,
     data,
     normalize: (value) => ({ ...(value as AdjustmentData) }),
@@ -63,12 +64,13 @@ function HookHarness({ nodeId, data, onSave }: HookHarnessProps) {
       applyLocalData,
       updateLocalData,
       localData,
+      flushPendingSave,
     };
 
     return () => {
       latestHookRef.current = null;
     };
-  }, [applyLocalData, localData, updateLocalData]);
+  }, [applyLocalData, flushPendingSave, localData, updateLocalData]);
 
   return null;
 }
@@ -608,6 +610,47 @@ describe("useNodeLocalData preview overrides", () => {
 
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith({ exposure: 0.6, label: "persisted" });
+
+    vi.useRealTimers();
+  });
+
+  it("saves at once when the pending save is flushed, and not again after the delay", async () => {
+    vi.useFakeTimers();
+    const onSave = vi.fn(async () => undefined);
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    await act(async () => {
+      root?.render(
+        <TestApp
+          nodeId="node-1"
+          data={{ exposure: 0.2, label: "persisted" }}
+          mounted
+          onSave={onSave}
+        />,
+      );
+    });
+
+    await act(async () => {
+      latestHookRef.current?.applyLocalData({ exposure: 0.7, label: "persisted" });
+    });
+    expect(onSave).not.toHaveBeenCalled();
+
+    await act(async () => {
+      latestHookRef.current?.flushPendingSave();
+      await Promise.resolve();
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({ exposure: 0.7, label: "persisted" });
+
+    await act(async () => {
+      latestHookRef.current?.flushPendingSave();
+      vi.advanceTimersByTime(NODE_SLIDER_SAVE_DELAY_MS * 2);
+      await Promise.resolve();
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
 
     vi.useRealTimers();
   });

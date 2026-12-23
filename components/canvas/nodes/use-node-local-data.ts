@@ -234,9 +234,17 @@ export function useNodeLocalData<T>({
     [debugLabel, nodeId, previewOverrideEnabled, queueSave, setPreviewNodeDataOverride],
   );
 
+  // Saves a pending change now instead of after the debounce delay. Call it
+  // when an interaction ends (slider released, crop drag finished), so the
+  // change is in the undo history before the user can press undo.
+  const flushPendingSave = useCallback(() => {
+    queueSave.flush();
+  }, [queueSave]);
+
   return {
     localData,
     applyLocalData,
     updateLocalData,
+    flushPendingSave,
   };
 }

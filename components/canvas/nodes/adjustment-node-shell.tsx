@@ -461,7 +461,7 @@ export function AdjustmentNodeBody<TData extends AdjustmentData>({
       ) as TData,
     [config],
   );
-  const { localData, applyLocalData, updateLocalData } = useNodeLocalData<TData>({
+  const { localData, applyLocalData, updateLocalData, flushPendingSave } = useNodeLocalData<TData>({
     nodeId: id,
     data,
     normalize: normalizeData,
@@ -562,6 +562,8 @@ export function AdjustmentNodeBody<TData extends AdjustmentData>({
         currentParams={localData}
       />
 
+      {/* Save as soon as a slider is released (pointer or key), not after the debounce. */}
+      <div className="contents" onPointerUp={flushPendingSave} onKeyUp={flushPendingSave}>
       <ParameterSlider
         id={`${id}-${config.nodeType}-params`}
         className="min-w-0 max-w-none"
@@ -575,6 +577,7 @@ export function AdjustmentNodeBody<TData extends AdjustmentData>({
           updateData((current) => config.applySliderValues(current, values));
         }}
       />
+      </div>
     </div>
   );
 }
