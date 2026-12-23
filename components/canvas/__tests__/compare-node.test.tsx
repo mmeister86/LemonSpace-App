@@ -38,8 +38,8 @@ let resizeObserverCallback:
 vi.mock("@xyflow/react", () => ({
   Handle: () => null,
   Position: { Left: "left", Right: "right" },
-  useStore: (selector: (state: StoreState) => unknown) => selector(storeState),
-  useViewport: () => ({ x: 0, y: 0, zoom: 1 }),
+  useStore: (selector: (state: StoreState & { transform: [number, number, number] }) => unknown) =>
+    selector({ ...storeState, transform: [0, 0, 1] }),
 }));
 
 vi.mock("@/components/canvas/canvas-handle", () => ({

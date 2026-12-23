@@ -28,7 +28,8 @@ vi.mock("@xyflow/react", () => ({
   ),
   Position: { Left: "left", Right: "right" },
   useUpdateNodeInternals: () => mocks.updateNodeInternals,
-  useViewport: () => ({ x: 0, y: 0, zoom: mocks.viewportZoom }),
+  useStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
+    selector({ transform: [0, 0, mocks.viewportZoom] }),
 }));
 
 vi.mock("@/components/canvas/canvas-handle", () => ({

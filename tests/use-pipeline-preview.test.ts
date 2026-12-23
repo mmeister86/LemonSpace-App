@@ -882,7 +882,8 @@ describe("preview histogram call sites", () => {
       Handle: () => null,
       Position: { Left: "left", Right: "right" },
       useConnection: () => ({ inProgress: false }),
-      useViewport: () => ({ x: 0, y: 0, zoom: 1 }),
+      useStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
+        selector({ transform: [0, 0, 1] }),
     }));
     vi.doMock("convex/react", () => ({
       useMutation: () => vi.fn(async () => undefined),
@@ -1073,7 +1074,8 @@ describe("preview histogram call sites", () => {
       Handle: () => null,
       Position: { Left: "left", Right: "right" },
       useConnection: () => ({ inProgress: false }),
-      useViewport: () => ({ x: 0, y: 0, zoom: 1 }),
+      useStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
+        selector({ transform: [0, 0, 1] }),
     }));
     vi.doMock("convex/react", () => ({
       useMutation: () => vi.fn(async () => undefined),
@@ -1271,7 +1273,8 @@ describe("preview histogram call sites", () => {
       Handle: () => null,
       Position: { Left: "left", Right: "right" },
       useConnection: () => ({ inProgress: false }),
-      useViewport: () => ({ x: 0, y: 0, zoom: 1 }),
+      useStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
+        selector({ transform: [0, 0, 1] }),
     }));
     vi.doMock("convex/react", () => ({
       useMutation: () => vi.fn(async () => undefined),

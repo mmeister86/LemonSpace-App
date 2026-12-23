@@ -14,6 +14,10 @@ const mockViewport = {
   zoom: 1,
 };
 
+const capturedSelectors: Array<
+  (state: { transform: [number, number, number] }) => unknown
+> = [];
+
 vi.mock("@xyflow/react", async () => {
   const actual = await vi.importActual<typeof import("@xyflow/react")>(
     "@xyflow/react",
@@ -24,7 +28,13 @@ vi.mock("@xyflow/react", async () => {
     EdgeLabelRenderer: ({ children }: { children: ReactNode }) => (
       <foreignObject>{children}</foreignObject>
     ),
-    useViewport: () => mockViewport,
+    useStore: (selector: (state: { transform: [number, number, number] }) => unknown) => {
+      capturedSelectors.push(selector);
+      return selector({ transform: [mockViewport.x, mockViewport.y, mockViewport.zoom] });
+    },
+    useViewport: () => {
+      throw new Error("useViewport must not be used");
+    },
   };
 });
 
@@ -185,6 +195,20 @@ describe("DefaultEdge", () => {
     });
 
     expect(onInsertClick).not.toHaveBeenCalled();
+  });
+
+  it("selects a value that ignores pan (x/y) changes", () => {
+    capturedSelectors.length = 0;
+    renderEdge();
+
+    expect(capturedSelectors.length).toBeGreaterThan(0);
+    const selector = capturedSelectors[0]!;
+    expect(selector({ transform: [0, 0, 0.5] })).toBe(
+      selector({ transform: [900, -400, 0.5] }),
+    );
+    expect(selector({ transform: [0, 0, 0.5] })).not.toBe(
+      selector({ transform: [0, 0, 1.5] }),
+    );
   });
 
   it("renders the edge path", () => {

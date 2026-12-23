@@ -36,9 +36,13 @@ vi.mock("@xyflow/react", () => ({
     setNodes: mocks.setNodes,
     deleteElements: mocks.deleteElements,
   }),
-  useStore: (selector: (store: { nodes: RFNode[]; edges: RFEdge[] }) => unknown) =>
-    selector({ nodes: mocks.allNodes, edges: mocks.edges }),
-  useViewport: () => ({ x: 0, y: 0, zoom: 1 }),
+  useStore: (
+    selector: (store: {
+      nodes: RFNode[];
+      edges: RFEdge[];
+      transform: [number, number, number];
+    }) => unknown,
+  ) => selector({ nodes: mocks.allNodes, edges: mocks.edges, transform: [0, 0, 1] }),
   getConnectedEdges: () => [],
 }));
 

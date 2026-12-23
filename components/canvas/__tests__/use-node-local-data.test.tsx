@@ -700,7 +700,8 @@ describe("favorite retention in strict local node flows", () => {
       Handle: () => null,
       Position: { Left: "left", Right: "right" },
       useConnection: () => ({ inProgress: false }),
-      useViewport: () => ({ x: 0, y: 0, zoom: 1 }),
+      useStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
+        selector({ transform: [0, 0, 1] }),
     }));
 
     const importedModule = (await import(modulePath)) as {

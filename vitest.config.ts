@@ -16,6 +16,7 @@ export default defineConfig({
       "components/canvas/__tests__/canvas-grouping-helpers.test.ts",
       "components/canvas/__tests__/canvas-dagre-layout.test.ts",
       "components/canvas/__tests__/default-edge.test.tsx",
+      "components/canvas/__tests__/use-zoom-aware-preview-quality.test.tsx",
       "components/canvas/__tests__/canvas-selection-toolbar.test.tsx",
       "components/canvas/__tests__/collapsed-node-edit-drawer.test.tsx",
       "components/canvas/__tests__/canvas-connection-drop-menu.test.tsx",

@@ -9,8 +9,15 @@ vi.mock("@xyflow/react", () => ({
   useReactFlow: () => ({
     getNode: () => ({ position: { x: 0, y: 0 }, measured: { width: 320 } }),
   }),
-  useStore: (selector: (store: { edges: unknown[]; nodes: unknown[] }) => unknown) =>
+  useStore: (
+    selector: (store: {
+      edges: unknown[];
+      nodes: unknown[];
+      transform: [number, number, number];
+    }) => unknown,
+  ) =>
     selector({
+      transform: [0, 0, 1],
       edges: [{ source: "image-1", target: "camera-1" }],
       nodes: [
         {
@@ -24,7 +31,6 @@ vi.mock("@xyflow/react", () => ({
         },
       ],
     }),
-  useViewport: () => ({ x: 0, y: 0, zoom: 1 }),
 }));
 
 vi.mock("convex/react", () => ({

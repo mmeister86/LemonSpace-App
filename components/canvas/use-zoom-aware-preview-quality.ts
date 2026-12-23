@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useViewport } from "@xyflow/react";
+import { useStore } from "@xyflow/react";
 
 import {
   computeZoomAwarePreviewQuality,
@@ -45,7 +45,7 @@ export function useZoomAwarePreviewQuality({
   sourceQuality: CanvasPreviewSourceQuality;
   zoom: number;
 } {
-  const { zoom } = useViewport();
+  const zoom = useStore((state) => state.transform[2]);
   const normalizedWidth = normalizeDimension(width, 320);
   const normalizedHeight = normalizeDimension(height, normalizedWidth);
   const devicePixelRatio = readDevicePixelRatio();
