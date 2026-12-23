@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const prefetch = vi.fn();
+const onNavigate = vi.fn();
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ prefetch, push: vi.fn() }),
@@ -26,11 +27,12 @@ describe("canvas card prefetch", () => {
 
   beforeEach(async () => {
     prefetch.mockClear();
+    onNavigate.mockClear();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
     await act(async () => {
-      root.render(<CanvasCard canvas={canvas} onNavigate={vi.fn()} />);
+      root.render(<CanvasCard canvas={canvas} onNavigate={onNavigate} />);
     });
   });
 
@@ -67,5 +69,40 @@ describe("canvas card prefetch", () => {
       button.dispatchEvent(new MouseEvent("pointerover", { bubbles: true }));
     });
     expect(prefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not prefetch while card navigation is suppressed", async () => {
+    vi.useFakeTimers();
+    try {
+      // Rename starts via the dropdown item; trigger the same suppression window by opening edit mode.
+      const trigger = container.querySelector("button[aria-haspopup='menu']") as HTMLButtonElement;
+      await act(async () => {
+        trigger.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, ctrlKey: false }));
+        trigger.click();
+      });
+      const rename = Array.from(document.querySelectorAll("[role='menuitem']")).find((el) =>
+        el.textContent?.includes("Umbenennen"),
+      ) as HTMLElement | undefined;
+      expect(rename).toBeDefined();
+      const button = container.querySelector("button[aria-label^='Canvas']") as HTMLButtonElement;
+      await act(async () => {
+        rename!.click();
+      });
+      // Edit mode replaces the navigable button; nothing may prefetch from here.
+      await act(async () => {
+        button.dispatchEvent(new MouseEvent("pointerover", { bubbles: true }));
+      });
+      expect(prefetch).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a click still navigates", async () => {
+    const button = container.querySelector("button[aria-label^='Canvas']") as HTMLButtonElement;
+    await act(async () => {
+      button.click();
+    });
+    expect(onNavigate).toHaveBeenCalledWith("canvas_1");
   });
 });

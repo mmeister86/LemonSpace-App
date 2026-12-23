@@ -71,6 +71,7 @@ Server Component. Initialisiert:
 - Trusted Origins: `https://app.lemonspace.io`, `http://localhost:3000`
 - Sign-In unterstützt `email+password` **und** `magic link` (`authClient.signIn.magicLink`)
 - Dashboard-Route (`app/dashboard/page.tsx`) redirectet bei fehlender Session explizit nach `/auth/sign-in`, damit kein permanenter Loading-State entsteht
+- `app/dashboard/layout.tsx` führt denselben `isAuthenticated()`-Check mit Redirect nach `/auth/sign-in` aus wie die Dashboard-Seiten, bevor Kinder gerendert werden: `loading.tsx` öffnet einen Suspense-Boundary (Streaming), in dem `redirect()` nur noch als Meta-Tag statt als 307 ausgeliefert würde; das Layout liegt außerhalb dieses Boundarys. Bekannte Folge: Ein Hard-Load einer unbekannten oder ungültigen Canvas-ID streamt die Not-Found-UI mit HTTP 200 (plus `noindex`) statt 404, und `app/(app)/` hat (noch) keinen Layout-Redirect, daher bleibt der Canvas-Redirect für Signed-out-Besucher im Streaming-Fall ein Meta-Redirect.
 - Verbrauchs-Route (`app/dashboard/usage/page.tsx`) nutzt denselben SSR-Auth-Redirect und rendert danach die filterbare Credit-Aktivitätsansicht; Filter, Sortierung und Pagination laufen lokal auf dem gecachten Datensatz
 
 ---

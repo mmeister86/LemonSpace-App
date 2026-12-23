@@ -54,7 +54,7 @@ const CreditsActivityChart = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="min-w-0 rounded-xl border bg-card p-5 shadow-sm shadow-foreground/3">
+      <div className="min-w-0 rounded-xl border bg-card p-6 shadow-sm shadow-foreground/3">
         <div className="h-[240px] animate-pulse rounded bg-muted motion-reduce:animate-none" />
       </div>
     ),
