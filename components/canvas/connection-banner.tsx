@@ -15,6 +15,7 @@ import { toast, toastDuration } from "@/lib/toast";
 type BannerState = "hidden" | "reconnecting" | "disconnected" | "reconnected";
 
 const RECONNECTED_HIDE_DELAY_MS = 1800;
+const UNLOAD_CANCELLED_AFTER_MS = 10_000;
 
 export default function ConnectionBanner() {
   const t = useTranslations('toasts');
@@ -25,6 +26,40 @@ export default function ConnectionBanner() {
   const [isBrowserOnline, setIsBrowserOnline] = useState(
     typeof navigator === "undefined" ? true : navigator.onLine,
   );
+
+  // A reload or navigation closes the WebSocket before the page is gone. That
+  // is not a lost connection, so it must not raise the connection-lost alert.
+  const [isPageUnloading, setIsPageUnloading] = useState(false);
+  const reloadingToastShownRef = useRef(false);
+
+  useEffect(() => {
+    let resetTimeoutId: number | undefined;
+    const handleUnloadStart = () => {
+      setIsPageUnloading(true);
+      // If the page is still here after a while, the navigation was cancelled.
+      window.clearTimeout(resetTimeoutId);
+      resetTimeoutId = window.setTimeout(
+        () => setIsPageUnloading(false),
+        UNLOAD_CANCELLED_AFTER_MS,
+      );
+    };
+    // Fires when the page is shown again, e.g. restored from the back/forward cache.
+    const handlePageShow = () => {
+      window.clearTimeout(resetTimeoutId);
+      setIsPageUnloading(false);
+    };
+
+    window.addEventListener("beforeunload", handleUnloadStart);
+    window.addEventListener("pagehide", handleUnloadStart);
+    window.addEventListener("pageshow", handlePageShow);
+
+    return () => {
+      window.clearTimeout(resetTimeoutId);
+      window.removeEventListener("beforeunload", handleUnloadStart);
+      window.removeEventListener("pagehide", handleUnloadStart);
+      window.removeEventListener("pageshow", handlePageShow);
+    };
+  }, []);
 
   useEffect(() => {
     const handleOnline = () => setIsBrowserOnline(true);
@@ -80,6 +115,18 @@ export default function ConnectionBanner() {
         connectionState.hasEverConnected ||
         connectionState.connectionRetries > 0);
 
+    if (shouldAlertDisconnect && isPageUnloading) {
+      if (!reloadingToastShownRef.current) {
+        reloadingToastShownRef.current = true;
+        toast.warning(t('system.reloadingTitle'), undefined, {
+          duration: Number.POSITIVE_INFINITY,
+        });
+      }
+      return;
+    }
+
+    reloadingToastShownRef.current = false;
+
     if (shouldAlertDisconnect) {
       if (disconnectToastIdRef.current === undefined) {
         disconnectToastIdRef.current = toast.error(
@@ -104,9 +151,14 @@ export default function ConnectionBanner() {
     connectionState.hasEverConnected,
     connectionState.isWebSocketConnected,
     isBrowserOnline,
+    isPageUnloading,
   ]);
 
   const bannerState = useMemo<BannerState>(() => {
+    if (isPageUnloading && !connectionState.isWebSocketConnected) {
+      return "hidden";
+    }
+
     if (connectionState.isWebSocketConnected) {
       return showReconnected ? "reconnected" : "hidden";
     }
@@ -126,6 +178,7 @@ export default function ConnectionBanner() {
     connectionState.hasEverConnected,
     connectionState.isWebSocketConnected,
     isBrowserOnline,
+    isPageUnloading,
     showReconnected,
   ]);
 

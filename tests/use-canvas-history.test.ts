@@ -46,6 +46,7 @@ type HistoryHarnessValue = ReturnType<typeof useCanvasHistory> & {
   setNodes: React.Dispatch<React.SetStateAction<RFNode[]>>;
   setEdges: React.Dispatch<React.SetStateAction<RFEdge[]>>;
   nodes: RFNode[];
+  edges: RFEdge[];
 };
 
 const latestRef: { current: HistoryHarnessValue | null } = { current: null };
@@ -81,8 +82,9 @@ function HookHarness({ disabled = false }: { disabled?: boolean }) {
       setNodes,
       setEdges,
       nodes,
+      edges,
     };
-  }, [history, nodes]);
+  }, [edges, history, nodes]);
 
   return null;
 }
@@ -234,6 +236,45 @@ describe("useCanvasHistory", () => {
     await act(async () => {
       resolveRestore?.({ nodeIdMap: { "node-1": "node-1" }, edgeIdMap: {} });
     });
+  });
+
+  it("leaves nodes untouched by the undone change exactly as they are", async () => {
+    const untouched: RFNode = {
+      ...node("node-2", 50),
+      measured: { width: 120, height: 80 },
+      selected: true,
+    };
+    const edge: RFEdge = { id: "edge-1", source: "node-1", target: "node-2", selected: true };
+
+    await act(async () => {
+      latestRef.current?.setNodes([
+        { ...node("node-1", 0), measured: { width: 120, height: 80 } },
+        untouched,
+      ]);
+      latestRef.current?.setEdges([edge]);
+    });
+    await act(async () => {
+      latestRef.current?.capture();
+      latestRef.current?.setNodes((current) =>
+        current.map((entry) =>
+          entry.id === "node-1" ? { ...entry, position: { x: 9, y: 0 } } : entry,
+        ),
+      );
+    });
+
+    await act(async () => {
+      await latestRef.current?.undo();
+    });
+
+    const nodes = latestRef.current?.nodes ?? [];
+    const restored = nodes.find((entry) => entry.id === "node-1");
+    expect(restored?.position.x).toBe(0);
+    // The changed node keeps what the snapshot does not carry.
+    expect(restored?.measured).toEqual({ width: 120, height: 80 });
+    expect((restored?.data as { _status?: string })._status).toBe("idle");
+    // The other node and the edge are the very same objects as before.
+    expect(nodes.find((entry) => entry.id === "node-2")).toBe(untouched);
+    expect(latestRef.current?.edges[0]).toBe(edge);
   });
 
   it("remaps future snapshots after a restored node is recreated", async () => {

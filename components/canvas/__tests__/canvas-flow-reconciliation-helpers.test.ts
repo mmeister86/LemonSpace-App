@@ -479,6 +479,39 @@ describe("canvas flow reconciliation helpers", () => {
     expect(result.nextPendingLocalNodeDataPins.size).toBe(0);
   });
 
+  it("clears pinned local node data when incoming data carries runtime keys with undefined values", () => {
+    // convexNodeToRF always sets `_statusMessage`, as `undefined` for a node without a message.
+    const pinnedData = { blackPoint: 209, whitePoint: 255 };
+    const incomingData = {
+      blackPoint: 209,
+      whitePoint: 255,
+      canvasId: "canvas-1",
+      _status: "idle",
+      _statusMessage: undefined,
+      retryCount: 0,
+    };
+
+    const result = reconcileCanvasFlowNodes({
+      previousNodes: [
+        { id: "node-1", type: "curves", position: { x: 120, y: 80 }, data: pinnedData },
+      ],
+      incomingNodes: [
+        { id: "node-1", type: "curves", position: { x: 120, y: 80 }, data: incomingData },
+      ],
+      convexNodes: [{ _id: asNodeId("node-1"), type: "curves" }],
+      deletingNodeIds: new Set(),
+      resolvedRealIdByClientRequest: new Map(),
+      pendingConnectionCreateIds: new Set(),
+      preferLocalPositionNodeIds: new Set(),
+      pendingLocalPositionPins: new Map(),
+      pendingLocalNodeDataPins: new Map([["node-1", pinnedData]]),
+      pendingMovePins: new Map(),
+    });
+
+    expect(result.nextPendingLocalNodeDataPins.size).toBe(0);
+    expect(result.nodes[0]?.data).toBe(incomingData);
+  });
+
   it("keeps pinned local node size until convex catches up", () => {
     const pinnedSize = { width: 419, height: 466 };
 

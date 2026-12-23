@@ -752,6 +752,7 @@
       "reconnected": "Connection restored",
       "connectionLostTitle": "Connection lost",
       "connectionLostDesc": "Changes may not be saved.",
+      "reloadingTitle": "Reloading page…",
       "copiedToClipboard": "Copied to clipboard"
     },
     "dashboard": {
