@@ -1610,4 +1610,195 @@ describe("loadSourceBitmap", () => {
       expect(sourceBitmap.close).not.toHaveBeenCalled();
     });
   });
+
+  describe("pinning composition sources against cache eviction", () => {
+    const layerBase = {
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+      rotation: 0,
+      crop: { left: 0, top: 0, right: 0, bottom: 0 },
+      opacity: 100,
+      blendMode: "normal" as const,
+      visible: true,
+      locked: false,
+    };
+
+    function imageLayer(id: string, url: string) {
+      return { ...layerBase, id, handleId: id, source: { kind: "image" as const, url } };
+    }
+
+    function textLayer(id: string) {
+      return {
+        ...layerBase,
+        id,
+        handleId: id,
+        source: {
+          kind: "text" as const,
+          content: "",
+          richText: { format: "editorjs", blocks: [] },
+          width: 50,
+          height: 50,
+        },
+      };
+    }
+
+    function mixer(layers: unknown[]) {
+      return {
+        kind: "mixer",
+        stage: { width: 64, height: 64 },
+        layers,
+        blendMode: "normal",
+        opacity: 100,
+        overlayX: 0,
+        overlayY: 0,
+        overlayWidth: 1,
+        overlayHeight: 1,
+        cropLeft: 0,
+        cropTop: 0,
+        cropRight: 0,
+        cropBottom: 0,
+      } as never;
+    }
+
+    // Each URL decodes to a bitmap of the given square size. `held` URLs block their fetch
+    // until released. createImageBitmap(canvas) yields small tracked "created" bitmaps.
+    async function setup(
+      sizes: Record<string, number>,
+      options: { held?: string[]; failing?: string[] } = {},
+    ) {
+      const bitmaps = new Map<string, ImageBitmap & { close: ReturnType<typeof vi.fn> }>();
+      const blobToUrl = new Map<Blob, string>();
+      const gates = new Map<string, Deferred<void>>();
+      for (const url of options.held ?? []) {
+        gates.set(url, createDeferred<void>());
+      }
+      for (const [url, size] of Object.entries(sizes)) {
+        bitmaps.set(url, { width: size, height: size, close: vi.fn() } as never);
+      }
+      const created: Array<{ close: ReturnType<typeof vi.fn> }> = [];
+      const closedWhenComposing: boolean[][] = [];
+
+      const nativeCreateElement = document.createElement.bind(document);
+      vi.spyOn(document, "createElement").mockImplementation((tagName: string) => {
+        if (tagName.toLowerCase() !== "canvas") {
+          return nativeCreateElement(tagName);
+        }
+        const context = {
+          clearRect: vi.fn(),
+          drawImage: vi.fn(),
+          save: vi.fn(),
+          restore: vi.fn(),
+          beginPath: vi.fn(),
+          rect: vi.fn(),
+          clip: vi.fn(),
+          translate: vi.fn(),
+          rotate: vi.fn(),
+        };
+        return { width: 0, height: 0, getContext: () => context } as unknown as HTMLCanvasElement;
+      });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockImplementation(async (input: string | URL | Request) => {
+          const url = String(input);
+          await gates.get(url)?.promise;
+          if (options.failing?.includes(url)) {
+            throw new Error("network down");
+          }
+          const fetchedBlob = new Blob([url]);
+          blobToUrl.set(fetchedBlob, url);
+          return {
+            ok: true,
+            status: 200,
+            headers: { get: () => "image/png" },
+            blob: vi.fn().mockResolvedValue(fetchedBlob),
+          };
+        }),
+      );
+      vi.stubGlobal(
+        "createImageBitmap",
+        vi.fn().mockImplementation(async (input: unknown) => {
+          if (input instanceof Blob) {
+            return bitmaps.get(blobToUrl.get(input)!)!;
+          }
+          const next = { width: 1, height: 1, close: vi.fn() };
+          created.push(next);
+          closedWhenComposing.push([...bitmaps.values()].map((bitmap) => bitmap.close.mock.calls.length > 0));
+          return next as unknown as ImageBitmap;
+        }),
+      );
+
+      const subject = await importSubject();
+      return {
+        ...subject,
+        bitmaps,
+        gates,
+        created,
+        closedWhenComposing,
+      };
+    }
+
+    const bigUrls = Array.from({ length: 7 }, (_, index) => `https://cdn.example.com/big-${index}.png`);
+    const bigSizes = Object.fromEntries(bigUrls.map((url) => [url, 4096]));
+
+    it("does not evict a cached layer source while its composition is in flight", async () => {
+      const env = await setup(bigSizes);
+
+      const result = await env.loadRenderSourceBitmap({
+        sourceComposition: mixer(bigUrls.map((url, index) => imageLayer(`l${index}`, url))),
+      });
+
+      expect(result).toBe(env.created[0]);
+      // 7 x 64 MiB exceeds the 384 MiB budget, yet nothing was closed when composing finished.
+      expect(env.closedWhenComposing[0]).toEqual(bigUrls.map(() => false));
+    });
+
+    it("a concurrent load cannot evict a source pinned by an in-flight composition", async () => {
+      const a = "https://cdn.example.com/a.png";
+      const b = "https://cdn.example.com/b.png";
+      const c = "https://cdn.example.com/c.png";
+      const env = await setup({ [a]: 4096, [b]: 4096, [c]: 16384 }, { held: [b] });
+
+      const composition = env.loadRenderSourceBitmap({
+        sourceComposition: mixer([imageLayer("a", a), imageLayer("b", b)]),
+      });
+      await vi.waitFor(() => expect(env.bitmaps.get(a)).toBeDefined());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      await env.loadSourceBitmap(c);
+      expect(env.bitmaps.get(a)!.close).not.toHaveBeenCalled();
+
+      env.gates.get(b)!.resolve();
+      const result = await composition;
+      expect(result).toBe(env.created[0]);
+      // a and b (pinned) are intact; the unpinned oversized c may be evicted meanwhile.
+      expect(env.closedWhenComposing[0].slice(0, 2)).toEqual([false, false]);
+    });
+
+    it("re-establishes the byte budget after the composition finishes", async () => {
+      const env = await setup(bigSizes);
+
+      await env.loadRenderSourceBitmap({
+        sourceComposition: mixer(bigUrls.map((url, index) => imageLayer(`l${index}`, url))),
+      });
+
+      const closed = bigUrls.filter((url) => env.bitmaps.get(url)!.close.mock.calls.length > 0);
+      expect(closed).toEqual([bigUrls[0]]);
+    });
+
+    it("closes transient bitmaps of loaded layers when another layer fails", async () => {
+      const failing = "https://cdn.example.com/broken.png";
+      const env = await setup({ [failing]: 64 }, { failing: [failing] });
+
+      await expect(
+        env.loadRenderSourceBitmap({
+          sourceComposition: mixer([textLayer("text"), imageLayer("broken", failing)]),
+        }),
+      ).rejects.toThrow("network down");
+
+      expect(env.created).toHaveLength(1);
+      expect(env.created[0].close).toHaveBeenCalledTimes(1);
+    });
+  });
 });

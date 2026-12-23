@@ -26,6 +26,27 @@ type CacheEntry = {
 
 const imageBitmapCache = new Map<string, CacheEntry>();
 
+// URLs held by in-flight compositions. A pinned entry is never evicted (and so never closed)
+// because the composition keeps drawing from its bitmap across awaits.
+const pinnedSourceUrls = new Map<string, number>();
+
+function pinSourceUrls(sourceUrls: readonly string[]): void {
+  for (const sourceUrl of sourceUrls) {
+    pinnedSourceUrls.set(sourceUrl, (pinnedSourceUrls.get(sourceUrl) ?? 0) + 1);
+  }
+}
+
+function unpinSourceUrls(sourceUrls: readonly string[]): void {
+  for (const sourceUrl of sourceUrls) {
+    const count = (pinnedSourceUrls.get(sourceUrl) ?? 0) - 1;
+    if (count > 0) {
+      pinnedSourceUrls.set(sourceUrl, count);
+    } else {
+      pinnedSourceUrls.delete(sourceUrl);
+    }
+  }
+}
+
 type LoadSourceBitmapOptions = {
   signal?: AbortSignal;
 };
@@ -83,7 +104,7 @@ function evictIfNeeded(excludeSourceUrl?: string): void {
     getCachedBytes() > SOURCE_BITMAP_CACHE_MAX_BYTES
   ) {
     const oldestSourceUrl = [...imageBitmapCache.entries()].find(
-      ([key, entry]) => key !== excludeSourceUrl && entry.bitmap,
+      ([key, entry]) => key !== excludeSourceUrl && !pinnedSourceUrls.has(key) && entry.bitmap,
     )?.[0];
 
     if (!oldestSourceUrl) {
@@ -163,6 +184,7 @@ export function clearSourceBitmapCache(): void {
   for (const sourceUrl of [...imageBitmapCache.keys()]) {
     deleteCacheEntry(sourceUrl);
   }
+  pinnedSourceUrls.clear();
 }
 
 function getOrCreateSourceBitmapPromise(sourceUrl: string): Promise<ImageBitmap> {
@@ -593,6 +615,17 @@ function closeTransientBitmaps(layers: readonly MixerLayerBitmap[]): void {
   }
 }
 
+function getMixerLayerSourceUrl(
+  source: RenderSourceComposition["baseSource"] | RenderSourceComposition["overlaySource"],
+  legacyUrl: string | undefined,
+): string | undefined {
+  if (source?.kind === "text") {
+    return undefined;
+  }
+
+  return source?.kind === "image" ? source.url : legacyUrl;
+}
+
 async function loadMixerLayerBitmap(
   source: RenderSourceComposition["baseSource"] | RenderSourceComposition["overlaySource"],
   legacyUrl: string | undefined,
@@ -603,7 +636,7 @@ async function loadMixerLayerBitmap(
     return { bitmap: await createTextLayerBitmap(source), transient: true };
   }
 
-  const sourceUrl = source?.kind === "image" ? source.url : legacyUrl;
+  const sourceUrl = getMixerLayerSourceUrl(source, legacyUrl);
   if (!sourceUrl) {
     throw new Error("Mixer composition source is required.");
   }
@@ -697,19 +730,28 @@ async function loadMixerLayerCompositionBitmap(
     throw new Error("Mixer composition layer is required.");
   }
 
-  const layerBitmaps = await loadAllMixerLayerBitmaps(
-    layerInputs.map((layer) => loadMixerLayerBitmap(layer.source, undefined, signal)),
-  );
-  const loadedLayers: LoadedMixerLayer[] = layerInputs.map((layer, index) => ({
-    layer,
-    ...layerBitmaps[index]!,
-  }));
+  const pinnedUrls = layerInputs.flatMap((layer) => {
+    const sourceUrl = getMixerLayerSourceUrl(layer.source, undefined);
+    return sourceUrl ? [sourceUrl] : [];
+  });
+  pinSourceUrls(pinnedUrls);
 
+  let loadedLayers: LoadedMixerLayer[] = [];
   try {
+    const layerBitmaps = await loadAllMixerLayerBitmaps(
+      layerInputs.map((layer) => loadMixerLayerBitmap(layer.source, undefined, signal)),
+    );
+    loadedLayers = layerInputs.map((layer, index) => ({
+      layer,
+      ...layerBitmaps[index]!,
+    }));
+
     throwIfAborted(signal);
     return await composeMixerLayers(sourceComposition, loadedLayers);
   } finally {
     closeTransientBitmaps(loadedLayers);
+    unpinSourceUrls(pinnedUrls);
+    evictIfNeeded();
   }
 }
 
@@ -775,12 +817,19 @@ async function loadMixerCompositionBitmap(
     return await loadMixerLayerCompositionBitmap(sourceComposition, signal);
   }
 
-  const layerBitmaps = await loadAllMixerLayerBitmaps([
-    loadMixerLayerBitmap(sourceComposition.baseSource, sourceComposition.baseUrl, signal),
-    loadMixerLayerBitmap(sourceComposition.overlaySource, sourceComposition.overlayUrl, signal),
-  ]);
+  const pinnedUrls = [
+    getMixerLayerSourceUrl(sourceComposition.baseSource, sourceComposition.baseUrl),
+    getMixerLayerSourceUrl(sourceComposition.overlaySource, sourceComposition.overlayUrl),
+  ].filter((sourceUrl): sourceUrl is string => Boolean(sourceUrl));
+  pinSourceUrls(pinnedUrls);
 
+  let layerBitmaps: MixerLayerBitmap[] = [];
   try {
+    layerBitmaps = await loadAllMixerLayerBitmaps([
+      loadMixerLayerBitmap(sourceComposition.baseSource, sourceComposition.baseUrl, signal),
+      loadMixerLayerBitmap(sourceComposition.overlaySource, sourceComposition.overlayUrl, signal),
+    ]);
+
     throwIfAborted(signal);
     return await composeMixerBaseOverlay(
       sourceComposition,
@@ -789,6 +838,8 @@ async function loadMixerCompositionBitmap(
     );
   } finally {
     closeTransientBitmaps(layerBitmaps);
+    unpinSourceUrls(pinnedUrls);
+    evictIfNeeded();
   }
 }
 
