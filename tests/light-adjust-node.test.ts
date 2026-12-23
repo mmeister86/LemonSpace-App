@@ -17,6 +17,7 @@ const parameterSliderState = vi.hoisted(() => ({
 }));
 
 vi.mock("@xyflow/react", () => ({
+  useStoreApi: () => ({ getState: () => ({ nodeLookup: { has: () => true } }) }),
   Handle: () => null,
   Position: { Left: "left", Right: "right" },
   useConnection: () => ({ inProgress: false }),

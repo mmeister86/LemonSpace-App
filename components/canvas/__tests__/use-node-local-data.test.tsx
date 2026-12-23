@@ -2,6 +2,7 @@
 
 import React, { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { ReactFlowProvider } from "@xyflow/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -93,17 +94,24 @@ function TestApp({
   data,
   mounted,
   onSave,
+  inStore = true,
 }: {
   nodeId: string;
   data: AdjustmentData;
   mounted: boolean;
   onSave: (value: AdjustmentData) => Promise<void> | void;
+  /** Whether the React Flow store lists the node (false simulates a deleted node). */
+  inStore?: boolean;
 }) {
   return (
-    <CanvasGraphProvider nodes={[{ id: nodeId, type: "curves", data }]} edges={[]}>
-      {mounted ? <HookHarness nodeId={nodeId} data={data} onSave={onSave} /> : null}
-      <GraphProbe />
-    </CanvasGraphProvider>
+    <ReactFlowProvider
+      initialNodes={inStore ? [{ id: nodeId, position: { x: 0, y: 0 }, data: {} }] : []}
+    >
+      <CanvasGraphProvider nodes={[{ id: nodeId, type: "curves", data }]} edges={[]}>
+        {mounted ? <HookHarness nodeId={nodeId} data={data} onSave={onSave} /> : null}
+        <GraphProbe />
+      </CanvasGraphProvider>
+    </ReactFlowProvider>
   );
 }
 
@@ -336,6 +344,95 @@ describe("useNodeLocalData preview overrides", () => {
       vi.advanceTimersByTime(NODE_SLIDER_SAVE_DELAY_MS * 4);
     });
     expect(onSave).toHaveBeenCalledTimes(1);
+
+    vi.useRealTimers();
+  });
+
+  it("does not save on unmount when the node was removed from the store", async () => {
+    vi.useFakeTimers();
+    const onSave = vi.fn(async () => undefined);
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    await act(async () => {
+      root?.render(
+        <TestApp
+          nodeId="node-1"
+          data={{ exposure: 0.2, label: "persisted" }}
+          mounted
+          onSave={onSave}
+          inStore={false}
+        />,
+      );
+    });
+
+    await act(async () => {
+      latestHookRef.current?.applyLocalData({ exposure: 0.8, label: "persisted" });
+    });
+
+    await act(async () => {
+      root?.render(
+        <TestApp
+          nodeId="node-1"
+          data={{ exposure: 0.2, label: "persisted" }}
+          mounted={false}
+          onSave={onSave}
+          inStore={false}
+        />,
+      );
+    });
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(latestOverridesRef.current).toEqual(new Map());
+
+    await act(async () => {
+      vi.advanceTimersByTime(NODE_SLIDER_SAVE_DELAY_MS * 4);
+    });
+    expect(onSave).not.toHaveBeenCalled();
+
+    vi.useRealTimers();
+  });
+
+  it("applies save results while mounted inside StrictMode", async () => {
+    vi.useFakeTimers();
+    const onSave = vi.fn(async () => {
+      throw new Error("save failed");
+    });
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    await act(async () => {
+      root?.render(
+        <React.StrictMode>
+          <TestApp
+            nodeId="node-1"
+            data={{ exposure: 0.2, label: "persisted" }}
+            mounted
+            onSave={onSave}
+          />
+        </React.StrictMode>,
+      );
+    });
+
+    await act(async () => {
+      latestHookRef.current?.applyLocalData({ exposure: 0.8, label: "persisted" });
+    });
+    expect(latestHookRef.current?.localData).toEqual({ exposure: 0.8, label: "persisted" });
+
+    await act(async () => {
+      vi.advanceTimersByTime(NODE_SLIDER_SAVE_DELAY_MS);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // The rejected save is only rolled back when the save handlers still see
+    // the hook as mounted after StrictMode's simulated unmount/remount.
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(latestHookRef.current?.localData).toEqual({ exposure: 0.2, label: "persisted" });
 
     vi.useRealTimers();
   });

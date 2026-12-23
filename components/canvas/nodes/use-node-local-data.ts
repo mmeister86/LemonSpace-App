@@ -5,6 +5,7 @@
  * Renders and manages the Canvas use node local data node. Keep node-local UI state separate from persisted node data and use shared wrappers/handles for policy parity.
  */
 
+import { useStoreApi } from "@xyflow/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useCanvasGraphPreviewOverrides } from "@/components/canvas/canvas-graph-context";
@@ -75,6 +76,7 @@ export function useNodeLocalData<T>({
   const localChangeVersionRef = useRef(0);
   const acknowledgedSaveVersionRef = useRef(0);
   const isMountedRef = useRef(true);
+  const flowStoreApi = useStoreApi();
 
   useEffect(() => {
     localDataRef.current = localData;
@@ -167,14 +169,23 @@ export function useNodeLocalData<T>({
 
   // Layout-effect cleanups run before passive ones, so the pending save is
   // flushed before the debounce hook's own unmount cleanup can touch its timer.
-  // A no-op when nothing is pending.
+  // A node that is culled off-screen or whose drawer closes is still in the
+  // React Flow store, so its pending change is saved. A deleted node is removed
+  // from the store before this component unmounts, so its pending save is
+  // dropped instead of queueing an updateData for a node that no longer exists.
+  // Read through getState() (non-subscribing) at cleanup time.
   useLayoutEffect(() => {
     return () => {
-      queueSave.flush();
+      if (flowStoreApi.getState().nodeLookup.has(nodeId)) {
+        queueSave.flush();
+      } else {
+        queueSave.cancel();
+      }
     };
-  }, [queueSave]);
+  }, [flowStoreApi, nodeId, queueSave]);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
       if (previewOverrideEnabled) {

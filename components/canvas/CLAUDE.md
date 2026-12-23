@@ -306,7 +306,7 @@ Edge-Rendering liegt im Unterverzeichnis `edges/`.
 | `crop-node.tsx` | Crop/Resize-Node mit interaktivem Crop-Overlay und Aspect-Ratio-Lock |
 | `video-node.tsx` | Video-Node für Videodateien auf dem Canvas |
 | `asset-node.tsx` | Asset-Node für Stock-Assets |
-| `use-node-local-data.ts` | Hook für lokale Node-Data mit Optimistic-Updates; speichert debounced (`NODE_SLIDER_SAVE_DELAY_MS = 250`) und flusht eine ausstehende Speicherung beim Unmount |
+| `use-node-local-data.ts` | Hook für lokale Node-Data mit Optimistic-Updates; speichert debounced (`NODE_SLIDER_SAVE_DELAY_MS = 250`) und flusht eine ausstehende Speicherung beim Unmount, solange der Node noch im React-Flow-Store liegt (gelöschte Nodes: verworfen) |
 | `prompt-node.tsx` | KI-Bild-Steuer-Node mit Modell-Selector und Generate-Button |
 | `ai-image-node.tsx` | KI-Bild-Output-Node mit Bildvorschau, Metadaten, Retry |
 | `video-prompt-node.tsx` | KI-Video-Steuer-Node mit Modell-/Dauer-Selector, Credit-Anzeige, Generate-Button |

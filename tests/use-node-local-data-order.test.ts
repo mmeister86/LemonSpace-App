@@ -13,6 +13,10 @@ vi.mock("@/components/canvas/canvas-graph-context", () => ({
   useCanvasGraphPreviewOverrides: () => canvasGraphMock,
 }));
 
+vi.mock("@xyflow/react", () => ({
+  useStoreApi: () => ({ getState: () => ({ nodeLookup: { has: () => true } }) }),
+}));
+
 import { useNodeLocalData } from "@/components/canvas/nodes/use-node-local-data";
 
 type AdjustmentData = {

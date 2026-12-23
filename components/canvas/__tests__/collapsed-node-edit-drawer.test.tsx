@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@xyflow/react", () => ({
+  useStoreApi: () => ({ getState: () => ({ nodeLookup: { has: () => true } }) }),
   Position: { Left: "left", Right: "right" },
   useOnSelectionChange: ({ onChange }: { onChange: (selection: { nodes: RFNode[] }) => void }) => {
     const selectionRevision = mocks.selectionRevision;

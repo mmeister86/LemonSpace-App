@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@xyflow/react", () => ({
+  useStoreApi: () => ({ getState: () => ({ nodeLookup: { has: () => true } }) }),
   Handle: ({ id, type }: { id?: string; type: string }) => (
     <div data-testid={`handle-${id ?? "default"}`} data-handle-id={id} data-handle-type={type} />
   ),
