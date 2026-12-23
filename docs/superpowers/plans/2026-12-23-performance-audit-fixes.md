@@ -472,3 +472,109 @@ Audit findings: there is no `loading.tsx` anywhere under `app/`, so navigating t
   - `dashboard-page-sections.tsx`: `const CreditsActivityChart = dynamic(() => import("@/components/dashboard/credits-activity-chart").then((m) => m.CreditsActivityChart), { loading: () => <skeleton of the chart's rendered height> })`. Add `ssr: false` only if the file is a Client Component and the docs allow it there.
 - [ ] **Step 5: Run** focused test, the dashboard tests `pnpm vitest run components/dashboard`, full suite, typecheck, lint — expect PASS. Update `app/CLAUDE.md` to mention the two loading files.
 - [ ] **Step 6: Commit** `perf(app): add route loading states, prefetch canvases, lazy-load chart`.
+
+---
+
+### Task 19: GitHub Actions CI and gated Coolify deployment
+
+Added on user request during execution (2026-12-23): check the code on every pull request and on every merge to `master`, and let only code that actually builds reach the Coolify build pipeline. This task is exempt from the Global Constraint "never run `next build`": the workflow runs it in CI. Do not run it in the main checkout yourself (the controller verified the build in a clean copy: it fails with `CONVEX_SITE_URL is not set` without env, and passes with the two placeholder variables below).
+
+Facts established by the controller:
+- No `.github/` directory, Dockerfile or `packageManager` field exists. Coolify builds the repo itself (Nixpacks) and today deploys on push.
+- Lockfile is `lockfileVersion: '9.0'`; local pnpm is 12.29.0; `pnpm-workspace.yaml` uses `allowBuilds`.
+- Latest action majors (checked via the GitHub API): `actions/checkout@v7`, `actions/setup-node@v7`, `pnpm/action-setup@v6`.
+- Coolify docs: a deployment is triggered with `POST` on the application's "Deploy webhook URL" (`https://<host>/api/v1/deploy?uuid=<uuid>&force=false`) with header `Authorization: Bearer <api token with Deploy permission>`; success is HTTP 200 with JSON; a GET returns 405. Automatic deploy on push is switched off per application under Advanced → Deployment → Auto deploy → "Manual deployments only".
+
+**Files:**
+- Create: `.github/workflows/ci.yml`
+- Modify: `README.md` (new section "CI/CD" after the section that describes scripts/testing; English like the rest of the README)
+
+**Interfaces:**
+- Produces: workflow `CI` with jobs `verify` (job name `Verify`) and `deploy` (job name `Deploy to Coolify`). Repository secrets it reads: `COOLIFY_WEBHOOK`, `COOLIFY_TOKEN`.
+
+- [ ] **Step 1: Create `.github/workflows/ci.yml`** with exactly this content:
+
+```yaml
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm tsc --noEmit
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+        env:
+          # Placeholders: the build only needs these to be set, it does not call them.
+          NEXT_PUBLIC_CONVEX_URL: https://ci-placeholder.convex.cloud
+          NEXT_PUBLIC_CONVEX_SITE_URL: https://ci-placeholder.convex.site
+
+  deploy:
+    name: Deploy to Coolify
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Trigger Coolify deployment
+        env:
+          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          if [ -z "$COOLIFY_WEBHOOK" ] || [ -z "$COOLIFY_TOKEN" ]; then
+            echo "::error::COOLIFY_WEBHOOK and COOLIFY_TOKEN must be set as repository secrets. Nothing was deployed."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            --request POST "$COOLIFY_WEBHOOK" \
+            --header "Authorization: Bearer $COOLIFY_TOKEN"
+```
+
+- [ ] **Step 2: Validate the workflow file**: it must parse as YAML (`node -e` with a YAML parser already in `node_modules`, or `python3 -c "import yaml,sys; yaml.safe_load(open('.github/workflows/ci.yml'))"`), `on`, `jobs.verify.steps` and `jobs.deploy.needs` must be present after parsing, and the file must contain no tab characters. If `actionlint` is installed (`which actionlint`), run it and fix what it reports; if not, say so in the report. Run `pnpm lint`, `pnpm tsc --noEmit` and `pnpm test` locally once and record that each exits 0 — these are the exact commands the workflow runs.
+- [ ] **Step 3: Add the README section "CI/CD"** (concise) covering: what runs when (pull requests to `master` and pushes to `master` run lint, typecheck, tests and a production build; only a push to `master` whose `Verify` job succeeded triggers the Coolify deployment); the one-time setup: (1) in Coolify, enable API access (Settings → Advanced → API access) if self-hosted, create an API token with only the **Deploy** permission (Keys & Tokens → API Tokens), and copy the application's **Deploy webhook URL** (application → Webhooks); (2) add both as GitHub repository secrets `COOLIFY_TOKEN` and `COOLIFY_WEBHOOK`; (3) in Coolify set the application's Advanced → Deployment → **Auto deploy** to **Manual deployments only**, otherwise Coolify keeps deploying every push regardless of CI; (4) recommended: protect `master` and require the `Verify` status check with "require branches to be up to date", so nothing unverified can be merged; a note that the build step uses placeholder values for `NEXT_PUBLIC_CONVEX_URL`/`NEXT_PUBLIC_CONVEX_SITE_URL` and that the Node.js version in the workflow (22) should match the version Coolify builds with; and that Convex functions and schema are deployed separately (not by this workflow).
+- [ ] **Step 4: Commit** `ci: add GitHub Actions verification and gated Coolify deploy` (only the two files).
