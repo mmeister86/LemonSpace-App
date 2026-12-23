@@ -71,10 +71,7 @@ import {
   getSingleCharacterHotkey,
   getMiniMapNodeColor,
   getMiniMapNodeStrokeColor,
-  getPendingNodeSizePinsFromLocalOps,
-  getPendingRemovedNodeIdsFromLocalOps,
-  getPendingRemovedEdgeIdsFromLocalOps,
-  getPendingMovePinsFromLocalOps,
+  getPendingLocalOpsProjection,
   deselectCanvasEdges,
   isCanvasSelectAllHotkey,
   isEditableKeyboardTarget,
@@ -448,41 +445,17 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
     [edges, nodes, focusFavorites],
   );
 
-  const pendingRemovedEdgeIds = useMemo(
-    () => {
-      void convexEdges;
-      void edgeSyncNonce;
-      return getPendingRemovedEdgeIdsFromLocalOps(canvasId as string);
-    },
-    [canvasId, convexEdges, edgeSyncNonce],
-  );
-
-  const pendingRemovedNodeIds = useMemo(
-    () => {
-      void convexNodes;
-      void edgeSyncNonce;
-      return getPendingRemovedNodeIdsFromLocalOps(canvasId as string);
-    },
-    [canvasId, convexNodes, edgeSyncNonce],
-  );
-
-  const pendingMovePins = useMemo(
-    () => {
-      void convexNodes;
-      void edgeSyncNonce;
-      return getPendingMovePinsFromLocalOps(canvasId as string);
-    },
-    [canvasId, convexNodes, edgeSyncNonce],
-  );
-
-  const pendingNodeSizePins = useMemo(
-    () => {
-      void convexNodes;
-      void edgeSyncNonce;
-      return getPendingNodeSizePinsFromLocalOps(canvasId as string);
-    },
-    [canvasId, convexNodes, edgeSyncNonce],
-  );
+  const {
+    removedEdgeIds: pendingRemovedEdgeIds,
+    removedNodeIds: pendingRemovedNodeIds,
+    movePins: pendingMovePins,
+    nodeSizePins: pendingNodeSizePins,
+  } = useMemo(() => {
+    void convexNodes;
+    void convexEdges;
+    void edgeSyncNonce;
+    return getPendingLocalOpsProjection(canvasId as string);
+  }, [canvasId, convexNodes, convexEdges, edgeSyncNonce]);
 
   const handleNavToolChange = useCallback((tool: CanvasNavTool) => {
     if (tool === "scissor") {

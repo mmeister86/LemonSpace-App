@@ -7,7 +7,10 @@ import {
   computeEdgeInsertLayout,
   computeEdgeInsertReflowPlan,
   deselectCanvasEdges,
+  getPendingLocalOpsProjection,
+  getPendingMovePinsFromLocalOps,
   getPendingNodeSizePinsFromLocalOps,
+  getPendingRemovedEdgeIdsFromLocalOps,
   getPendingRemovedNodeIdsFromLocalOps,
   isCanvasSelectAllHotkey,
   getSingleCharacterHotkey,
@@ -784,6 +787,82 @@ describe("canvas local pending op helpers", () => {
     expect(getPendingNodeSizePinsFromLocalOps(canvasId)).toEqual(
       new Map([["node-resize", { width: 480, height: 320 }]]),
     );
+  });
+});
+
+describe("getPendingLocalOpsProjection", () => {
+  function seed(canvasId: string) {
+    const storage = new Map<string, string>();
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (key: string) => storage.get(key) ?? null,
+        setItem: (key: string, value: string) => storage.set(key, value),
+        removeItem: (key: string) => storage.delete(key),
+        clear: () => storage.clear(),
+      },
+    });
+    enqueueCanvasOp(canvasId, {
+      id: "move-1",
+      type: "moveNode",
+      payload: { nodeId: "node-a", positionX: 10, positionY: 20 },
+    });
+    enqueueCanvasOp(canvasId, {
+      id: "batch-move-1",
+      type: "batchMoveNodes",
+      payload: { moves: [{ nodeId: "node-b", positionX: 1, positionY: 2 }] },
+    });
+    enqueueCanvasOp(canvasId, {
+      id: "remove-edge-1",
+      type: "removeEdge",
+      payload: { edgeId: "edge-a" },
+    });
+    enqueueCanvasOp(canvasId, {
+      id: "resize-1",
+      type: "resizeNode",
+      payload: { nodeId: "node-r", width: 480, height: 320 },
+    });
+    enqueueCanvasOp(canvasId, {
+      id: "delete-1",
+      type: "batchRemoveNodes",
+      payload: { nodeIds: ["node-gone"] },
+    });
+    enqueueCanvasOp(canvasId, {
+      id: "resize-gone",
+      type: "resizeNode",
+      payload: { nodeId: "node-gone", width: 9, height: 9 },
+    });
+  }
+
+  it("returns the same four results as the single-purpose helpers", () => {
+    const canvasId = "canvas-projection";
+    seed(canvasId);
+
+    const projection = getPendingLocalOpsProjection(canvasId);
+
+    expect(projection.removedEdgeIds).toEqual(
+      getPendingRemovedEdgeIdsFromLocalOps(canvasId),
+    );
+    expect(projection.removedNodeIds).toEqual(
+      getPendingRemovedNodeIdsFromLocalOps(canvasId),
+    );
+    expect(projection.movePins).toEqual(getPendingMovePinsFromLocalOps(canvasId));
+    expect(projection.nodeSizePins).toEqual(
+      getPendingNodeSizePinsFromLocalOps(canvasId),
+    );
+    expect(projection.movePins.size).toBe(2);
+    expect(projection.nodeSizePins.size).toBe(1);
+  });
+
+  it("reads the local op list once", () => {
+    const canvasId = "canvas-projection-reads";
+    seed(canvasId);
+    const getItem = vi.spyOn(window.localStorage, "getItem");
+
+    getPendingLocalOpsProjection(canvasId);
+
+    expect(getItem).toHaveBeenCalledTimes(1);
+    getItem.mockRestore();
   });
 });
 
