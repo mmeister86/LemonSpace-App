@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   setNodes: vi.fn(),
   deleteElements: vi.fn(async () => undefined),
   updateNodeInternals: vi.fn(),
+  syncOverrides: {} as { queueNodeResize?: (...args: unknown[]) => Promise<undefined> },
   nodeResizeControlProps: [] as Array<{
     minWidth?: number;
     minHeight?: number;
@@ -66,7 +67,7 @@ vi.mock("@xyflow/react", () => ({
 vi.mock("@/components/canvas/canvas-sync-context", () => ({
   useCanvasSync: () => ({
     queueNodeDataUpdate: mocks.queueNodeDataUpdate,
-    queueNodeResize: mocks.queueNodeResize,
+    queueNodeResize: mocks.syncOverrides.queueNodeResize ?? mocks.queueNodeResize,
   }),
 }));
 
@@ -103,6 +104,7 @@ describe("BaseNodeWrapper", () => {
     mocks.deleteElements.mockClear();
     mocks.updateNodeInternals.mockClear();
     mocks.nodeResizeControlProps.length = 0;
+    mocks.syncOverrides.queueNodeResize = undefined;
 
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -146,6 +148,35 @@ describe("BaseNodeWrapper", () => {
       );
     });
   }
+
+  it("does not recreate observers when queueNodeResize changes identity", async () => {
+    const originalResizeObserver = globalThis.ResizeObserver;
+    let constructed = 0;
+    class CountingResizeObserver {
+      constructor() {
+        constructed += 1;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    globalThis.ResizeObserver =
+      CountingResizeObserver as unknown as typeof ResizeObserver;
+
+    try {
+      mocks.syncOverrides.queueNodeResize = async () => undefined;
+      await renderWrapper({ label: "Frame" }, true);
+      const constructedAfterMount = constructed;
+      expect(constructedAfterMount).toBeGreaterThan(0);
+
+      mocks.syncOverrides.queueNodeResize = async () => undefined;
+      await renderWrapper({ label: "Frame" }, true);
+
+      expect(constructed).toBe(constructedAfterMount);
+    } finally {
+      globalThis.ResizeObserver = originalResizeObserver;
+    }
+  });
 
   it("shows favorite toggle with duplicate and delete controls for selected nodes", async () => {
     await renderWrapper({ label: "Frame" }, true);

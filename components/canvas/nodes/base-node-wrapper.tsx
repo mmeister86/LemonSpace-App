@@ -292,6 +292,10 @@ export default function BaseNodeWrapper({
   const updateNodeInternals = useUpdateNodeInternals();
   const edges = useStore((store) => store.edges);
   const { queueNodeResize } = useCanvasSync();
+  const queueNodeResizeRef = useRef(queueNodeResize);
+  useEffect(() => {
+    queueNodeResizeRef.current = queueNodeResize;
+  }, [queueNodeResize]);
   const currentData = nodeId ? getNode(nodeId)?.data : undefined;
   const isBypassed = readNodeBypassed(currentData);
   const isCollapsed = isNodeCollapseAllowed(nodeType) && readNodeCollapsed(currentData);
@@ -406,7 +410,7 @@ export default function BaseNodeWrapper({
       },
       { nodeType, trace: true },
     );
-    void queueNodeResize({
+    void queueNodeResizeRef.current({
       nodeId: nodeId as Id<"nodes">,
       width: nextSize.width,
       height: nextSize.height,
@@ -416,7 +420,7 @@ export default function BaseNodeWrapper({
         console.warn("[BaseNodeWrapper] auto resize failed", error);
       }
     });
-  }, [getNode, isCollapsed, nodeId, nodeType, queueNodeResize]);
+  }, [getNode, isCollapsed, nodeId, nodeType]);
 
   const cancelPendingMeasureFrame = useCallback(() => {
     const pendingFrame = pendingMeasureFrameRef.current;

@@ -202,77 +202,78 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
     setEdges,
     disabled: !isSyncOnline,
   });
+  const captureHistory = canvasHistory.capture;
 
   const runCreateNodeWithHistory = useCallback(
     async (...args: Parameters<typeof runCreateNodeOnlineOnly>) => {
-      canvasHistory.capture();
+      captureHistory();
       return await runCreateNodeOnlineOnly(...args);
     },
-    [canvasHistory, runCreateNodeOnlineOnly],
+    [captureHistory, runCreateNodeOnlineOnly],
   );
 
   const runCreateNodeWithEdgeFromSourceWithHistory = useCallback(
     async (...args: Parameters<typeof runCreateNodeWithEdgeFromSourceOnlineOnly>) => {
-      canvasHistory.capture();
+      captureHistory();
       return await runCreateNodeWithEdgeFromSourceOnlineOnly(...args);
     },
-    [canvasHistory, runCreateNodeWithEdgeFromSourceOnlineOnly],
+    [captureHistory, runCreateNodeWithEdgeFromSourceOnlineOnly],
   );
 
   const runCreateNodeWithEdgeToTargetWithHistory = useCallback(
     async (...args: Parameters<typeof runCreateNodeWithEdgeToTargetOnlineOnly>) => {
-      canvasHistory.capture();
+      captureHistory();
       return await runCreateNodeWithEdgeToTargetOnlineOnly(...args);
     },
-    [canvasHistory, runCreateNodeWithEdgeToTargetOnlineOnly],
+    [captureHistory, runCreateNodeWithEdgeToTargetOnlineOnly],
   );
 
   const runCreateNodeWithEdgeSplitWithHistory = useCallback(
     async (...args: Parameters<typeof runCreateNodeWithEdgeSplitOnlineOnly>) => {
-      canvasHistory.capture();
+      captureHistory();
       return await runCreateNodeWithEdgeSplitOnlineOnly(...args);
     },
-    [canvasHistory, runCreateNodeWithEdgeSplitOnlineOnly],
+    [captureHistory, runCreateNodeWithEdgeSplitOnlineOnly],
   );
 
   const runCreateEdgeWithHistory = useCallback(
     async (...args: Parameters<typeof runCreateEdgeMutation>) => {
-      canvasHistory.capture();
+      captureHistory();
       return await runCreateEdgeMutation(...args);
     },
-    [canvasHistory, runCreateEdgeMutation],
+    [captureHistory, runCreateEdgeMutation],
   );
 
   const runRemoveEdgeWithHistory = useCallback(
     async (...args: Parameters<typeof runRemoveEdgeMutation>) => {
-      canvasHistory.capture();
+      captureHistory();
       return await runRemoveEdgeMutation(...args);
     },
-    [canvasHistory, runRemoveEdgeMutation],
+    [captureHistory, runRemoveEdgeMutation],
   );
 
   const runCreateGroupFromSelectionWithHistory = useCallback(
     async (...args: Parameters<typeof runCreateGroupFromSelectionMutation>) => {
-      canvasHistory.capture();
+      captureHistory();
       return await runCreateGroupFromSelectionMutation(...args);
     },
-    [canvasHistory, runCreateGroupFromSelectionMutation],
+    [captureHistory, runCreateGroupFromSelectionMutation],
   );
 
   const runUngroupNodesWithHistory = useCallback(
     async (...args: Parameters<typeof runUngroupNodesMutation>) => {
-      canvasHistory.capture();
+      captureHistory();
       return await runUngroupNodesMutation(...args);
     },
-    [canvasHistory, runUngroupNodesMutation],
+    [captureHistory, runUngroupNodesMutation],
   );
 
   const runUpdateNodeDataWithHistory = useCallback(
     async (...args: Parameters<typeof runUpdateNodeDataMutation>) => {
-      canvasHistory.capture();
+      captureHistory();
       return await runUpdateNodeDataMutation(...args);
     },
-    [canvasHistory, runUpdateNodeDataMutation],
+    [captureHistory, runUpdateNodeDataMutation],
   );
 
   const runResizeNodeWithHistory = useCallback(
@@ -283,11 +284,11 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
     ) => {
       const { skipHistory, ...mutationArgs } = args;
       if (!skipHistory) {
-        canvasHistory.capture();
+        captureHistory();
       }
       return await runResizeNodeMutation(mutationArgs);
     },
-    [canvasHistory, runResizeNodeMutation],
+    [captureHistory, runResizeNodeMutation],
   );
 
   const handleAutoLayout = useCallback(
@@ -322,7 +323,7 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
         return;
       }
 
-      canvasHistory.capture();
+      captureHistory();
 
       for (const move of result.moves) {
         const position = { x: move.positionX, y: move.positionY };
@@ -347,7 +348,7 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
       });
     },
     [
-      canvasHistory,
+      captureHistory,
       edges,
       fitView,
       nodes,
@@ -606,7 +607,7 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
     runBatchRemoveNodesMutation,
     runCreateEdgeMutation,
     runRemoveEdgeMutation,
-    onHistoryCapture: canvasHistory.capture,
+    onHistoryCapture: captureHistory,
   });
 
   const {
@@ -794,7 +795,7 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
     runSplitEdgeAtExistingNodeMutation,
     onInvalidConnection: showConnectionRejectedToast,
     syncPendingMoveForClientRequest,
-    onHistoryCapture: canvasHistory.capture,
+    onHistoryCapture: captureHistory,
   });
 
   const onEdgesChange = useCallback((changes: EdgeChange[]) => {

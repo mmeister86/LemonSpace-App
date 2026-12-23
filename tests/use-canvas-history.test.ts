@@ -42,6 +42,7 @@ vi.mock("@/lib/toast", () => ({
 }));
 
 type HistoryHarnessValue = ReturnType<typeof useCanvasHistory> & {
+  raw: ReturnType<typeof useCanvasHistory>;
   setNodes: React.Dispatch<React.SetStateAction<RFNode[]>>;
   setEdges: React.Dispatch<React.SetStateAction<RFEdge[]>>;
   nodes: RFNode[];
@@ -76,6 +77,7 @@ function HookHarness({ disabled = false }: { disabled?: boolean }) {
   useEffect(() => {
     latestRef.current = {
       ...history,
+      raw: history,
       setNodes,
       setEdges,
       nodes,
@@ -131,6 +133,45 @@ describe("useCanvasHistory", () => {
     }
 
     expect(mocks.restoreSnapshot).toHaveBeenCalledTimes(10);
+  });
+
+  it("keeps redo and the hook result identity when capture finds no change", async () => {
+    await act(async () => {
+      latestRef.current?.setNodes([node("node-1", 0)]);
+    });
+    await act(async () => {
+      latestRef.current?.capture();
+    });
+
+    const result = latestRef.current?.raw;
+    const redo = latestRef.current?.redo;
+
+    await act(async () => {
+      latestRef.current?.capture();
+    });
+
+    expect(latestRef.current?.raw).toBe(result);
+    expect(latestRef.current?.redo).toBe(redo);
+  });
+
+  it("keeps redo identity across a capture that pushes a new snapshot while the future stack is empty", async () => {
+    await act(async () => {
+      latestRef.current?.setNodes([node("node-1", 0)]);
+    });
+    await act(async () => {
+      latestRef.current?.capture();
+    });
+    const redo = latestRef.current?.redo;
+
+    await act(async () => {
+      latestRef.current?.setNodes([node("node-1", 1)]);
+    });
+    await act(async () => {
+      latestRef.current?.capture();
+    });
+
+    expect(latestRef.current?.canUndo).toBe(true);
+    expect(latestRef.current?.redo).toBe(redo);
   });
 
   it("clears redo snapshots after a new edit", async () => {
