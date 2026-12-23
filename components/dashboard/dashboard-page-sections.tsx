@@ -5,6 +5,7 @@
  * Dashboard UI module for dashboard page sections. It should consume the bundled dashboard snapshot rather than issuing separate Convex queries for the same data.
  */
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useTheme } from "next-themes";
 import {
@@ -23,7 +24,6 @@ import {
 
 import CanvasCard from "@/components/dashboard/canvas-card";
 import { CreditOverview } from "@/components/dashboard/credit-overview";
-import { CreditsActivityChart } from "@/components/dashboard/credits-activity-chart";
 import { RecentTransactions } from "@/components/dashboard/recent-transactions";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,20 @@ import {
   getDashboardMediaItemLabel,
   getDashboardMediaItemMeta,
 } from "@/lib/dashboard-media-preview";
+
+// Below the fold and only meaningful once client data arrives, so keep Recharts out of the initial bundle.
+const CreditsActivityChart = dynamic(
+  () =>
+    import("@/components/dashboard/credits-activity-chart").then((m) => m.CreditsActivityChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="min-w-0 rounded-xl border bg-card p-5 shadow-sm shadow-foreground/3">
+        <div className="h-[240px] animate-pulse rounded bg-muted motion-reduce:animate-none" />
+      </div>
+    ),
+  },
+);
 
 type DashboardHeaderProps = {
   displayName: string;

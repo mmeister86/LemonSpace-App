@@ -6,6 +6,7 @@
  */
 
 import { useState, useCallback, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { useMutation } from "convex/react";
 import { useTranslations } from "next-intl";
 import { ArrowUpRight, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
@@ -39,6 +40,8 @@ interface CanvasCardProps {
 
 export default function CanvasCard({ canvas, onNavigate }: CanvasCardProps) {
   const t = useTranslations('toasts');
+  const router = useRouter();
+  const prefetchedRef = useRef(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(canvas.name);
   const [isSaving, setIsSaving] = useState(false);
@@ -108,6 +111,14 @@ export default function CanvasCard({ canvas, onNavigate }: CanvasCardProps) {
     handleSave();
   }, [isEditing, handleSave]);
 
+  // Only the non-editing card button is navigable, and it is the only element
+  // wired to this handler, so the click guard's "editing" state cannot apply.
+  const handlePrefetch = useCallback(() => {
+    if (prefetchedRef.current || suppressCardNavigationRef.current) return;
+    prefetchedRef.current = true;
+    router.prefetch(`/canvas/${canvas._id}`);
+  }, [router, canvas._id]);
+
   const handleCardClick = useCallback(() => {
     if (suppressCardNavigationRef.current) return;
     if (!isEditing) {
@@ -161,6 +172,8 @@ export default function CanvasCard({ canvas, onNavigate }: CanvasCardProps) {
           <button
             type="button"
             onClick={handleCardClick}
+            onPointerEnter={handlePrefetch}
+            onFocus={handlePrefetch}
             className="flex min-w-0 flex-1 items-center gap-4 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             aria-label={`Canvas ${canvas.name} oeffnen`}
           >

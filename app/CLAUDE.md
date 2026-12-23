@@ -14,6 +14,7 @@ app/
 ├── (app)/                        ← Authentifizierte App-Routen
 │   ├── canvas/[canvasId]/        ← Canvas-Editor
 │   │   ├── page.tsx              ← SSR-Auth/ID-Validation, rendert dann `CanvasShell`
+│   │   ├── loading.tsx           ← Skeleton während der Canvas-Route lädt
 │   │   └── error.tsx             ← Error Boundary für Canvas
 │   └── settings/
 │       └── billing/              ← Billing-Einstellungen
@@ -27,6 +28,7 @@ app/
 │   ├── ai-stream/agent/          ← AI-SDK-Streaming für Agent-Runs
 │   └── pexels-video/             ← Pexels Video Proxy
 └── dashboard/                    ← Dashboard nach Login
+    ├── loading.tsx               ← Skeleton während das Dashboard lädt
     └── usage/                    ← Verbrauch & Aktivitäten Detailseite
 ```
 

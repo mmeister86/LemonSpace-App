@@ -64,6 +64,7 @@ export default defineConfig({
       "components/canvas/__tests__/render-node-ui.test.tsx",
       "components/canvas/__tests__/node-types.test.ts",
       "components/dashboard/__tests__/dashboard-onboarding-targets.test.tsx",
+      "components/dashboard/__tests__/canvas-card-prefetch.test.tsx",
       "components/onboarding/__tests__/onboarding-provider.test.tsx",
       "lib/onboarding/__tests__/storage.test.ts",
       "components/media/__tests__/media-preview-utils.test.ts",
