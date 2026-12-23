@@ -187,4 +187,33 @@ describe("restoreSnapshot", () => {
       data: { leftNodeId: "n1", rightNodeId: result.nodeIdMap.fresh2 },
     });
   });
+
+  it.each([
+    ["data", { data: { content: "changed" } }, { data: { content: "changed" } }],
+    ["type", { type: "note" }, { type: "note" }],
+    ["zIndex", { zIndex: 5 }, { zIndex: 5 }],
+  ])("patches a node whose %s differs from the snapshot", async (_name, override, expected) => {
+    const ctx = createCtx([makeNode("n1", { zIndex: 1 }), makeNode("n2")], []);
+    await run(ctx, {
+      nodes: [snapshotNode("n1", { zIndex: 1, ...override }), snapshotNode("n2")],
+      edges: [],
+    });
+    const nodePatches = ctx.db.patch.mock.calls.filter(([id]) => id !== canvasId);
+    expect(nodePatches).toHaveLength(1);
+    expect(nodePatches[0]).toEqual(["n1", expect.objectContaining(expected)]);
+  });
+
+  it.each([
+    ["kind", { kind: "bridge" }],
+    ["sourceHandle", { sourceHandle: "out" }],
+    ["targetHandle", { targetHandle: "in" }],
+  ])("patches an edge whose %s differs from the snapshot", async (_name, override) => {
+    const ctx = createCtx([makeNode("n1"), makeNode("n2")], [makeEdge("e1")]);
+    await run(ctx, {
+      nodes: [snapshotNode("n1"), snapshotNode("n2")],
+      edges: [{ id: "e1", sourceNodeId: "n1", targetNodeId: "n2", ...override }],
+    });
+    const patches = ctx.db.patch.mock.calls.filter(([id]) => id !== canvasId);
+    expect(patches).toEqual([["e1", expect.objectContaining(override)]]);
+  });
 });

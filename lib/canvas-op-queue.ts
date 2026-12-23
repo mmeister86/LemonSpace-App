@@ -158,8 +158,13 @@ export async function dropCanvasSyncOpsByNodeIds(
     }
     if (canvasSyncOpTouchesNodeId(op, nodeIdSet)) idsToDrop.push(op.id);
   }
-  if (prunedOps.length > 0) {
-    await putStoredCanvasSyncOps(prunedOps, { deleteIds: prunedOps.map((op) => op.id) });
+  // updateStoredCanvasSyncOp is a no-op for an op the flusher acked meanwhile,
+  // so a put-based write-back cannot resurrect it.
+  for (const pruned of prunedOps) {
+    await updateStoredCanvasSyncOp(pruned.id, (current) => ({
+      ...current,
+      payload: pruned.payload,
+    }) as CanvasSyncOp);
   }
   await deleteStoredCanvasSyncOps(idsToDrop);
   return idsToDrop;

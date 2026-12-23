@@ -40,48 +40,62 @@ export function useDashboardMediaPreviewUrls(
   const [isResolving, setIsResolving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Key of the last successful resolution, the in-flight one and the latest
+  // requested one. A failed resolution is never recorded as resolved, so the
+  // next change of the inputs (e.g. a new snapshot with identical ids) retries.
+  const resolvedKeyRef = useRef<string | null>(null);
+  const inFlightKeyRef = useRef<string | null>(null);
+  const currentKeyRef = useRef(storageIdsKey);
+
   useEffect(() => {
-    let isCancelled = false;
+    currentKeyRef.current = storageIdsKey;
+    if (resolvedKeyRef.current === storageIdsKey || inFlightKeyRef.current === storageIdsKey) {
+      return;
+    }
 
     async function run() {
+      const key = storageIdsKey;
+      const isStale = () => currentKeyRef.current !== key;
       // An undefined snapshot yields no ids, so it takes the empty branch.
       const storageIds = storageIdsRef.current;
 
       if (storageIds.length === 0) {
+        resolvedKeyRef.current = key;
         setUrlMap({});
         setError(null);
         setIsResolving(false);
         return;
       }
 
+      inFlightKeyRef.current = key;
       setIsResolving(true);
       setError(null);
 
       try {
         const resolved = await resolveMediaPreviewUrls({ storageIds });
-        if (isCancelled) {
+        if (isStale()) {
           return;
         }
+        resolvedKeyRef.current = key;
         setUrlMap(resolved);
       } catch (caughtError) {
-        if (isCancelled) {
+        if (isStale()) {
           return;
         }
         setUrlMap({});
         setError(caughtError instanceof Error ? caughtError.message : errorFallback);
       } finally {
-        if (!isCancelled) {
+        if (inFlightKeyRef.current === key) {
+          inFlightKeyRef.current = null;
+        }
+        if (!isStale()) {
           setIsResolving(false);
         }
       }
     }
 
     void run();
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [errorFallback, storageIdsKey, resolveMediaPreviewUrls]);
+  }, [errorFallback, storageIdsKey, mediaPreview, resolveMediaPreviewUrls]);
 
   return { urlMap, isResolving, error };
 }

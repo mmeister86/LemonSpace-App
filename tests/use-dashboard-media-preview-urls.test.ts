@@ -124,4 +124,22 @@ describe("useDashboardMediaPreviewUrls", () => {
     expect(latest.current?.urlMap).toEqual({ a: "url_a", b: "url_b" });
     expect(latest.current?.isResolving).toBe(false);
   });
+
+  it("retries a failed resolution on the next input change with identical ids", async () => {
+    resolveMock.mockRejectedValueOnce(new Error("boom"));
+    resolveMock.mockResolvedValueOnce({ a: "url_a" });
+    mount();
+
+    await render(makeSnapshot(["a"], 100));
+    expect(resolveMock).toHaveBeenCalledTimes(1);
+    expect(latest.current?.error).toBe("boom");
+
+    await render(makeSnapshot(["a"], 50));
+    expect(resolveMock).toHaveBeenCalledTimes(2);
+    expect(latest.current?.error).toBeNull();
+    expect(latest.current?.urlMap).toEqual({ a: "url_a" });
+
+    await render(makeSnapshot(["a"], 10));
+    expect(resolveMock).toHaveBeenCalledTimes(2);
+  });
 });

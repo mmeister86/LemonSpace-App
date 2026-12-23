@@ -85,7 +85,7 @@ jobs:
             exit 1
           fi
           if [ "$head_sha" != "$GITHUB_SHA" ]; then
-            echo "::notice::master has moved on to $head_sha. This run's commit ($GITHUB_SHA) was not deployed; the newer run verifies and deploys it."
+            echo "::notice::master has moved on to $head_sha. This run's commit ($GITHUB_SHA) was not deployed; the newer run deploys it once it passes Verify."
             exit 0
           fi
           curl --fail-with-body --silent --show-error \

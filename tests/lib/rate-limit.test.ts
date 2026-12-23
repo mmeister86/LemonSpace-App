@@ -78,6 +78,22 @@ describe("Redis rate limiting", () => {
     expect(redisMocks.ttl).not.toHaveBeenCalled();
   });
 
+  it("repairs a key that has no TTL so it cannot lock the caller out forever", async () => {
+    redisMocks.eval.mockResolvedValue([1, 60]);
+
+    await applyRateLimit({
+      policy: RATE_LIMIT_POLICIES["ai-stream:text"],
+      request: requestWithHeaders({ "x-forwarded-for": "203.0.113.12" }),
+      userId: "user-1",
+    });
+
+    const script = String(redisMocks.eval.mock.calls[0]?.[0]);
+    // A TTL of -1 means the key exists without an expiry (left by the old
+    // non-atomic INCR/EXPIRE implementation); the script must set the window.
+    expect(script).toMatch(/TTL/);
+    expect(script).toMatch(/ttl\s*==\s*-1[\s\S]*EXPIRE/);
+  });
+
   it("maps the script result to the decision", async () => {
     const policy = RATE_LIMIT_POLICIES["auth:get"];
     const request = requestWithHeaders({ "x-forwarded-for": "203.0.113.17" });

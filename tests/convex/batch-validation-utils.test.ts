@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Id } from "@/convex/_generated/dataModel";
-import { validateBatchNodesForUserOrThrow } from "@/convex/batch_validation_utils";
+import {
+  validateBatchNodesForUserOrThrow,
+  validateExistingBatchNodesForUserOrThrow,
+} from "@/convex/batch_validation_utils";
 
 describe("validateBatchNodesForUserOrThrow", () => {
   it("rejects mixed canvas ids in one batch", async () => {
@@ -39,5 +42,25 @@ describe("validateBatchNodesForUserOrThrow", () => {
         getCanvasById: async () => ({ _id: canvasId, ownerId: "other_user" }),
       }),
     ).rejects.toThrow("Canvas not found");
+  });
+});
+
+describe("validateExistingBatchNodesForUserOrThrow", () => {
+  const canvasId = "canvas_a" as Id<"canvases">;
+  const node = { _id: "node_a" as Id<"nodes">, canvasId };
+
+  it("skips missing nodes, returns null when all are missing, and keeps the shared default strict", async () => {
+    const args = {
+      userId: "user_1",
+      nodeIds: [node._id, "gone" as Id<"nodes">],
+      getNodeById: async (id: Id<"nodes">) => (id === node._id ? node : null),
+      getCanvasById: async () => ({ _id: canvasId, ownerId: "user_1" }),
+    };
+    const result = await validateExistingBatchNodesForUserOrThrow(args);
+    expect(result?.nodes).toEqual([node]);
+    expect(
+      await validateExistingBatchNodesForUserOrThrow({ ...args, getNodeById: async () => null }),
+    ).toBeNull();
+    await expect(validateBatchNodesForUserOrThrow(args)).rejects.toThrow("Node not found");
   });
 });

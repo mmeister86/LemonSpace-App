@@ -49,11 +49,17 @@ async function getRedisClient(): Promise<RedisClient> {
   return (await import("./redis")).redis;
 }
 
-// INCR, set the window on the first hit and read the TTL in one round trip.
+// INCR, set the window and read the TTL in one round trip. A TTL of -1 means
+// the key has no expiry (left behind by the old non-atomic INCR/EXPIRE), so the
+// window is set again; otherwise such a key would never expire.
 const INCR_WITH_TTL_SCRIPT = `
 local count = redis.call('INCR', KEYS[1])
-if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
-return {count, redis.call('TTL', KEYS[1])}
+local ttl = redis.call('TTL', KEYS[1])
+if count == 1 or ttl == -1 then
+  redis.call('EXPIRE', KEYS[1], ARGV[1])
+  ttl = tonumber(ARGV[1])
+end
+return {count, ttl}
 `;
 
 function hashIdentity(value: string): string {

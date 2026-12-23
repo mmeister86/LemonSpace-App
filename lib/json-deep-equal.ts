@@ -6,6 +6,10 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
  * Structural equality for JSON-like values (primitives, arrays, plain objects).
  * Key order is irrelevant, an `undefined` property equals a missing property,
  * and `NaN` equals `NaN`.
+ *
+ * Only for JSON-shaped values. Map, Set, Date, ArrayBuffer and typed arrays
+ * are compared as plain objects (by own enumerable keys), so two different
+ * instances can compare equal when they are not.
  */
 export function isJsonDeepEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;

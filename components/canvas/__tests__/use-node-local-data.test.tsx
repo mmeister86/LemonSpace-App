@@ -2,7 +2,7 @@
 
 import React, { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { ReactFlowProvider } from "@xyflow/react";
+import { ReactFlowProvider, useStoreApi } from "@xyflow/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -89,6 +89,19 @@ function GraphProbe() {
   return null;
 }
 
+const flowStoreRef: { current: ReturnType<typeof useStoreApi> | null } = { current: null };
+
+function StoreProbe() {
+  const store = useStoreApi();
+  useEffect(() => {
+    flowStoreRef.current = store;
+    return () => {
+      flowStoreRef.current = null;
+    };
+  }, [store]);
+  return null;
+}
+
 function TestApp({
   nodeId,
   data,
@@ -110,6 +123,7 @@ function TestApp({
       <CanvasGraphProvider nodes={[{ id: nodeId, type: "curves", data }]} edges={[]}>
         {mounted ? <HookHarness nodeId={nodeId} data={data} onSave={onSave} /> : null}
         <GraphProbe />
+        <StoreProbe />
       </CanvasGraphProvider>
     </ReactFlowProvider>
   );
@@ -391,6 +405,49 @@ describe("useNodeLocalData preview overrides", () => {
       vi.advanceTimersByTime(NODE_SLIDER_SAVE_DELAY_MS * 4);
     });
     expect(onSave).not.toHaveBeenCalled();
+
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["removed from the store before unmount", true, 0],
+    ["still in the store at unmount", false, 1],
+  ])("pending change, node %s: saves %i time(s)", async (_name, removeFromStore, expectedSaves) => {
+    vi.useFakeTimers();
+    const onSave = vi.fn(async () => undefined);
+    const data = { exposure: 0.2, label: "persisted" };
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    await act(async () => {
+      root?.render(<TestApp nodeId="node-1" data={data} mounted onSave={onSave} />);
+    });
+    expect(flowStoreRef.current?.getState().nodeLookup.has("node-1")).toBe(true);
+
+    await act(async () => {
+      latestHookRef.current?.applyLocalData({ exposure: 0.8, label: "persisted" });
+    });
+
+    if (removeFromStore) {
+      // Real deletion order: the node leaves the store, then the component unmounts.
+      flowStoreRef.current?.getState().nodeLookup.delete("node-1");
+    }
+
+    await act(async () => {
+      root?.render(<TestApp nodeId="node-1" data={data} mounted={false} onSave={onSave} />);
+    });
+
+    expect(onSave).toHaveBeenCalledTimes(expectedSaves);
+    if (expectedSaves > 0) {
+      expect(onSave).toHaveBeenCalledWith({ exposure: 0.8, label: "persisted" });
+    }
+
+    await act(async () => {
+      vi.advanceTimersByTime(NODE_SLIDER_SAVE_DELAY_MS * 4);
+    });
+    expect(onSave).toHaveBeenCalledTimes(expectedSaves);
 
     vi.useRealTimers();
   });
