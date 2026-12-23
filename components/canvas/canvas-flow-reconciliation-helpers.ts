@@ -12,6 +12,7 @@ import {
   convexNodeDocWithMergedStorageUrl,
   convexNodeToRF,
 } from "@/lib/canvas-utils";
+import { isJsonDeepEqual } from "@/lib/json-deep-equal";
 import { assignDisplayHandlesToRepeatingInputEdges } from "@/lib/canvas-repeating-input-handles";
 
 import {
@@ -151,6 +152,31 @@ export function inferPendingConnectionNodeHandoff(args: {
   return nextResolvedRealIdByClientRequest;
 }
 
+function shallowEqualStyle(
+  a: RFEdge["style"] | undefined,
+  b: RFEdge["style"] | undefined,
+): boolean {
+  const aRecord = (a ?? {}) as Record<string, unknown>;
+  const bRecord = (b ?? {}) as Record<string, unknown>;
+  const aKeys = Object.keys(aRecord);
+  if (aKeys.length !== Object.keys(bRecord).length) return false;
+  return aKeys.every((key) => aRecord[key] === bRecord[key]);
+}
+
+function isSameFlowEdge(previous: RFEdge, next: RFEdge): boolean {
+  return (
+    previous.id === next.id &&
+    previous.source === next.source &&
+    previous.target === next.target &&
+    previous.sourceHandle === next.sourceHandle &&
+    previous.targetHandle === next.targetHandle &&
+    previous.type === next.type &&
+    previous.className === next.className &&
+    isJsonDeepEqual(previous.data, next.data) &&
+    shallowEqualStyle(previous.style, next.style)
+  );
+}
+
 export function reconcileCanvasFlowEdges(args: {
   previousEdges: RFEdge[];
   convexEdges: FlowConvexEdgeRecord[];
@@ -178,17 +204,20 @@ export function reconcileCanvasFlowEdges(args: {
   const sourceTypeByNodeId = args.convexNodes
     ? new Map(args.convexNodes.map((node) => [node._id as string, node.type as string]))
     : undefined;
+  const previousEdgeById = new Map(args.previousEdges.map((edge) => [edge.id, edge]));
   const mapped = args.convexEdges
     .filter((edge) => !args.pendingRemovedEdgeIds.has(edge._id as string))
-    .map((edge) =>
-      sourceTypeByNodeId
+    .map((edge) => {
+      const next = sourceTypeByNodeId
         ? convexEdgeToRFWithSourceGlow(
             edge as Doc<"edges">,
             sourceTypeByNodeId.get(edge.sourceNodeId),
             args.colorMode,
           )
-        : convexEdgeToRF(edge as Doc<"edges">),
-    );
+        : convexEdgeToRF(edge as Doc<"edges">);
+      const previous = previousEdgeById.get(next.id);
+      return previous && isSameFlowEdge(previous, next) ? previous : next;
+    });
 
   const mappedSignatures = new Set(mapped.map(rfEdgeConnectionSignature));
   const convexNodeIds = args.convexNodes

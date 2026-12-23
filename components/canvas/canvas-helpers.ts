@@ -17,6 +17,7 @@ import {
   readNodeBypassed,
   readNodeCollapsed,
 } from "@/lib/canvas-node-favorite";
+import { isJsonDeepEqual } from "@/lib/json-deep-equal";
 import { NODE_HANDLE_MAP } from "@/lib/canvas-utils";
 import { resolveCanvasMagnetTarget } from "@/components/canvas/canvas-connection-magnetism";
 
@@ -80,6 +81,18 @@ function projectCollapsedNodeDimensions(node: RFNode): RFNode {
       (node as { measured?: Partial<Record<"width", unknown>> }).measured?.width,
     ) ??
     0;
+
+  const measured = (node as { measured?: { width?: unknown; height?: unknown } }).measured;
+  if (
+    (node as { width?: unknown }).width === width &&
+    (node as { height?: unknown }).height === COLLAPSED_NODE_HEIGHT &&
+    measured?.width === width &&
+    measured?.height === COLLAPSED_NODE_HEIGHT &&
+    node.style?.width === width &&
+    node.style?.height === COLLAPSED_NODE_HEIGHT
+  ) {
+    return node;
+  }
 
   return {
     ...node,
@@ -1268,13 +1281,16 @@ export function mergeNodesPreservingLocalState(
       previousNode.position.y === incomingNode.position.y &&
       previousWidth === incomingWidth &&
       previousHeight === incomingHeight &&
-      shallowEqualRecord(previousData, incomingData);
+      isJsonDeepEqual(previousData, incomingData);
 
     if (isStructurallyEqual) {
-      return projectIncomingCollapsedDimensions({
-        ...previousNode,
-        style: incomingNode.style,
-      });
+      const styleUnchanged = shallowEqualRecord(
+        (previousNode.style ?? {}) as Record<string, unknown>,
+        (incomingNode.style ?? {}) as Record<string, unknown>,
+      );
+      return projectIncomingCollapsedDimensions(
+        styleUnchanged ? previousNode : { ...previousNode, style: incomingNode.style },
+      );
     }
 
     if (incomingNode.type === "prompt") {

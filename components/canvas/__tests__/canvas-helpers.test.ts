@@ -958,6 +958,94 @@ describe("mergeNodesPreservingLocalState", () => {
       selected: true,
     });
   });
+
+  const mixerData = (opacity: number) => ({
+    mixerVersion: 2,
+    layers: [{ handleId: "layer-in", opacity, frame: { x: 0, y: 0 } }],
+  });
+
+  it("returns the previous node object when the incoming node is structurally equal", () => {
+    const previous = createNode({
+      id: "mixer-1",
+      type: "mixer",
+      position: { x: 10, y: 20 },
+      style: { width: 360, height: 460 },
+      data: mixerData(1),
+    });
+    const incoming = createNode({
+      id: "mixer-1",
+      type: "mixer",
+      position: { x: 10, y: 20 },
+      style: { width: 360, height: 460 },
+      data: mixerData(1),
+    });
+
+    const result = mergeNodesPreservingLocalState([previous], [incoming]);
+
+    expect(result[0]).toBe(previous);
+  });
+
+  it("keeps the previous measured value on a deep-equal nested-data node", () => {
+    const previous = createNode({
+      id: "mixer-1",
+      type: "mixer",
+      style: { width: 360, height: 460 },
+      measured: { width: 360, height: 512 },
+      data: mixerData(1),
+    });
+    const incoming = createNode({
+      id: "mixer-1",
+      type: "mixer",
+      style: { width: 360, height: 460 },
+      measured: { width: 360, height: 460 },
+      data: mixerData(1),
+    });
+
+    const result = mergeNodesPreservingLocalState([previous], [incoming]);
+
+    expect(result[0]).toBe(previous);
+    expect(result[0].measured).toEqual({ width: 360, height: 512 });
+  });
+
+  it("returns a new node with new data when a nested data value changed", () => {
+    const previous = createNode({
+      id: "mixer-1",
+      type: "mixer",
+      style: { width: 360, height: 460 },
+      data: mixerData(1),
+    });
+    const incoming = createNode({
+      id: "mixer-1",
+      type: "mixer",
+      style: { width: 360, height: 460 },
+      data: mixerData(0.5),
+    });
+
+    const result = mergeNodesPreservingLocalState([previous], [incoming]);
+
+    expect(result[0]).not.toBe(previous);
+    expect(result[0].data).toEqual(incoming.data);
+  });
+
+  it("returns a new node when only style width changed", () => {
+    const previous = createNode({
+      id: "mixer-1",
+      type: "mixer",
+      style: { width: 360, height: 460 },
+      data: mixerData(1),
+    });
+    const incoming = createNode({
+      id: "mixer-1",
+      type: "mixer",
+      style: { width: 400, height: 460 },
+      data: mixerData(1),
+    });
+
+    const result = mergeNodesPreservingLocalState([previous], [incoming]);
+
+    expect(result[0]).not.toBe(previous);
+    expect(result[0].style?.width).toBe(400);
+  });
 });
 
 describe("deselectCanvasEdges", () => {
