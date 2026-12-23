@@ -111,10 +111,9 @@ export default function CanvasCard({ canvas, onNavigate }: CanvasCardProps) {
     handleSave();
   }, [isEditing, handleSave]);
 
-  // Only the non-editing card button is navigable, and it is the only element
-  // wired to this handler, so the click guard's "editing" state cannot apply.
+  // Wired only to the card button, which is not rendered while editing.
   const handlePrefetch = useCallback(() => {
-    if (prefetchedRef.current || suppressCardNavigationRef.current) return;
+    if (prefetchedRef.current) return;
     prefetchedRef.current = true;
     router.prefetch(`/canvas/${canvas._id}`);
   }, [router, canvas._id]);

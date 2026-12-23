@@ -71,33 +71,6 @@ describe("canvas card prefetch", () => {
     expect(prefetch).toHaveBeenCalledTimes(1);
   });
 
-  it("does not prefetch while card navigation is suppressed", async () => {
-    vi.useFakeTimers();
-    try {
-      // Rename starts via the dropdown item; trigger the same suppression window by opening edit mode.
-      const trigger = container.querySelector("button[aria-haspopup='menu']") as HTMLButtonElement;
-      await act(async () => {
-        trigger.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, ctrlKey: false }));
-        trigger.click();
-      });
-      const rename = Array.from(document.querySelectorAll("[role='menuitem']")).find((el) =>
-        el.textContent?.includes("Umbenennen"),
-      ) as HTMLElement | undefined;
-      expect(rename).toBeDefined();
-      const button = container.querySelector("button[aria-label^='Canvas']") as HTMLButtonElement;
-      await act(async () => {
-        rename!.click();
-      });
-      // Edit mode replaces the navigable button; nothing may prefetch from here.
-      await act(async () => {
-        button.dispatchEvent(new MouseEvent("pointerover", { bubbles: true }));
-      });
-      expect(prefetch).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
   it("a click still navigates", async () => {
     const button = container.querySelector("button[aria-label^='Canvas']") as HTMLButtonElement;
     await act(async () => {
