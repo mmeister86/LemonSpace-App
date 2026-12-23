@@ -71,7 +71,8 @@ import {
   getSingleCharacterHotkey,
   getMiniMapNodeColor,
   getMiniMapNodeStrokeColor,
-  getPendingLocalOpsProjection,
+  getPendingNodeOpsProjection,
+  getPendingRemovedEdgeIdsFromLocalOps,
   deselectCanvasEdges,
   isCanvasSelectAllHotkey,
   isEditableKeyboardTarget,
@@ -445,17 +446,21 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
     [edges, nodes, focusFavorites],
   );
 
+  const pendingRemovedEdgeIds = useMemo(() => {
+    void convexEdges;
+    void edgeSyncNonce;
+    return getPendingRemovedEdgeIdsFromLocalOps(canvasId as string);
+  }, [canvasId, convexEdges, edgeSyncNonce]);
+
   const {
-    removedEdgeIds: pendingRemovedEdgeIds,
     removedNodeIds: pendingRemovedNodeIds,
     movePins: pendingMovePins,
     nodeSizePins: pendingNodeSizePins,
   } = useMemo(() => {
     void convexNodes;
-    void convexEdges;
     void edgeSyncNonce;
-    return getPendingLocalOpsProjection(canvasId as string);
-  }, [canvasId, convexNodes, convexEdges, edgeSyncNonce]);
+    return getPendingNodeOpsProjection(canvasId as string);
+  }, [canvasId, convexNodes, edgeSyncNonce]);
 
   const handleNavToolChange = useCallback((tool: CanvasNavTool) => {
     if (tool === "scissor") {

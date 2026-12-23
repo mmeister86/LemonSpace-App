@@ -1,16 +1,15 @@
 // @vitest-environment jsdom
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Edge as RFEdge, Node as RFNode } from "@xyflow/react";
 
 import {
   computeEdgeInsertLayout,
   computeEdgeInsertReflowPlan,
   deselectCanvasEdges,
-  getPendingLocalOpsProjection,
+  getPendingNodeOpsProjection,
   getPendingMovePinsFromLocalOps,
   getPendingNodeSizePinsFromLocalOps,
-  getPendingRemovedEdgeIdsFromLocalOps,
   getPendingRemovedNodeIdsFromLocalOps,
   isCanvasSelectAllHotkey,
   getSingleCharacterHotkey,
@@ -790,7 +789,16 @@ describe("canvas local pending op helpers", () => {
   });
 });
 
-describe("getPendingLocalOpsProjection", () => {
+describe("getPendingNodeOpsProjection", () => {
+  const originalLocalStorage = Object.getOwnPropertyDescriptor(window, "localStorage");
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (originalLocalStorage) {
+      Object.defineProperty(window, "localStorage", originalLocalStorage);
+    }
+  });
+
   function seed(canvasId: string) {
     const storage = new Map<string, string>();
     Object.defineProperty(window, "localStorage", {
@@ -834,15 +842,12 @@ describe("getPendingLocalOpsProjection", () => {
     });
   }
 
-  it("returns the same four results as the single-purpose helpers", () => {
+  it("returns the same three results as the single-purpose helpers", () => {
     const canvasId = "canvas-projection";
     seed(canvasId);
 
-    const projection = getPendingLocalOpsProjection(canvasId);
+    const projection = getPendingNodeOpsProjection(canvasId);
 
-    expect(projection.removedEdgeIds).toEqual(
-      getPendingRemovedEdgeIdsFromLocalOps(canvasId),
-    );
     expect(projection.removedNodeIds).toEqual(
       getPendingRemovedNodeIdsFromLocalOps(canvasId),
     );
@@ -859,10 +864,9 @@ describe("getPendingLocalOpsProjection", () => {
     seed(canvasId);
     const getItem = vi.spyOn(window.localStorage, "getItem");
 
-    getPendingLocalOpsProjection(canvasId);
+    getPendingNodeOpsProjection(canvasId);
 
     expect(getItem).toHaveBeenCalledTimes(1);
-    getItem.mockRestore();
   });
 });
 

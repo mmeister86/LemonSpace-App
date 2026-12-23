@@ -1249,9 +1249,8 @@ export function getPendingNodeSizePinsFromLocalOps(
   return derivePendingNodeSizePins(ops, derivePendingRemovedNodeIds(ops));
 }
 
-/** Reads the local op list once and derives all four pending-op projections from it. */
-export function getPendingLocalOpsProjection(canvasId: string): {
-  removedEdgeIds: Set<string>;
+/** Reads the local op list once and derives the three node-related pending-op projections from it. */
+export function getPendingNodeOpsProjection(canvasId: string): {
   removedNodeIds: Set<string>;
   movePins: PendingMovePins;
   nodeSizePins: PendingNodeSizePins;
@@ -1259,7 +1258,6 @@ export function getPendingLocalOpsProjection(canvasId: string): {
   const ops = readCanvasOps(canvasId);
   const removedNodeIds = derivePendingRemovedNodeIds(ops);
   return {
-    removedEdgeIds: derivePendingRemovedEdgeIds(ops),
     removedNodeIds,
     movePins: derivePendingMovePins(ops),
     nodeSizePins: derivePendingNodeSizePins(ops, removedNodeIds),
