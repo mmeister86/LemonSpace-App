@@ -11,3 +11,10 @@ allowBuilds:
   msw: true
   sharp: true
   unrs-resolver: true
+
+# @daveyplate/better-auth-ui accepts any version of these (it only uses their
+# types), so pnpm would pull in another better-auth minor. Bump them together
+# with better-auth.
+overrides:
+  '@better-auth/api-key': ~1.6.35
+  '@better-auth/passkey': ~1.6.35
