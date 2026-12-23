@@ -13,7 +13,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@xyflow/react", () => ({
   Position: { Left: "left", Right: "right" },
-  useViewport: () => ({ x: 0, y: 0, zoom: mockViewportZoom }),
+  useStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
+    selector({ transform: [0, 0, mockViewportZoom] }),
 }));
 
 let mockViewportZoom = 1;
@@ -30,8 +31,8 @@ vi.mock("@/components/canvas/canvas-sync-context", () => ({
   useCanvasSync: () => ({
     queueNodeDataUpdate: mocks.queueNodeDataUpdate,
     queueNodeResize: mocks.queueNodeResize,
-    status: { isOffline: false },
   }),
+  useCanvasSyncStatus: () => ({ isOffline: false }),
 }));
 
 vi.mock("@/components/canvas/nodes/base-node-wrapper", () => ({

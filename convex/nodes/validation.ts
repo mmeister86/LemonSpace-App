@@ -5,7 +5,10 @@
 
 import type { MutationCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
-import { validateBatchNodesForUserOrThrow } from "../batch_validation_utils";
+import {
+  validateBatchNodesForUserOrThrow,
+  validateExistingBatchNodesForUserOrThrow,
+} from "../batch_validation_utils";
 import {
   getCanvasConnectionValidationMessage,
   validateCanvasConnectionPolicy,
@@ -20,6 +23,20 @@ export async function getValidatedBatchNodesOrThrow(
   nodeIds: Id<"nodes">[],
 ): Promise<{ canvasId: Id<"canvases">; nodes: Doc<"nodes">[] }> {
   return await validateBatchNodesForUserOrThrow({
+    userId,
+    nodeIds,
+    getNodeById: (nodeId) => ctx.db.get(nodeId),
+    getCanvasById: (canvasId) => ctx.db.get(canvasId),
+  });
+}
+
+/** Like `getValidatedBatchNodesOrThrow`, but skips nodes that no longer exist. */
+export async function getValidatedExistingBatchNodesOrNull(
+  ctx: MutationCtx,
+  userId: string,
+  nodeIds: Id<"nodes">[],
+): Promise<{ canvasId: Id<"canvases">; nodes: Doc<"nodes">[] } | null> {
+  return await validateExistingBatchNodesForUserOrThrow({
     userId,
     nodeIds,
     getNodeById: (nodeId) => ctx.db.get(nodeId),

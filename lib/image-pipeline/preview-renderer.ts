@@ -58,13 +58,9 @@ function createPreviewContext(width: number, height: number): PreviewContext {
   throw new Error("Preview rendering is not available in this environment.");
 }
 
+// A macrotask never depends on rendering, so it works in workers and hidden tabs.
 async function yieldToMainOrWorkerLoop(): Promise<void> {
   await new Promise<void>((resolve) => {
-    if (typeof requestAnimationFrame === "function") {
-      requestAnimationFrame(() => resolve());
-      return;
-    }
-
     setTimeout(() => resolve(), 0);
   });
 }
@@ -83,22 +79,47 @@ export async function renderPreview(options: {
     signal: options.signal,
   });
   const { geometrySteps, tonalSteps } = partitionPipelineSteps(options.steps);
-  const geometryResult = applyGeometryStepsToSource({
-    source: bitmap,
-    sourceWidth: bitmap.width,
-    sourceHeight: bitmap.height,
-    steps: geometrySteps,
-    signal: options.signal,
-  });
+  let source: CanvasImageSource;
+  let sourceWidth: number;
+  let sourceHeight: number;
+
+  if (geometrySteps.length === 0) {
+    // Same validation and abort check as applyGeometryStepsToSource, without
+    // allocating a source-sized copy. With no steps that copy is a 1:1 draw, so
+    // drawing the bitmap straight into the preview context yields the same pixels.
+    throwIfAborted(options.signal);
+    if (
+      !Number.isFinite(bitmap.width) ||
+      bitmap.width <= 0 ||
+      !Number.isFinite(bitmap.height) ||
+      bitmap.height <= 0
+    ) {
+      throw new Error("Invalid sourceWidth. Expected a positive finite number.");
+    }
+    source = bitmap;
+    sourceWidth = Math.max(1, Math.round(bitmap.width));
+    sourceHeight = Math.max(1, Math.round(bitmap.height));
+  } else {
+    const geometryResult = applyGeometryStepsToSource({
+      source: bitmap,
+      sourceWidth: bitmap.width,
+      sourceHeight: bitmap.height,
+      steps: geometrySteps,
+      signal: options.signal,
+    });
+    source = geometryResult.canvas;
+    sourceWidth = geometryResult.width;
+    sourceHeight = geometryResult.height;
+  }
 
   const width = Math.max(1, Math.round(options.previewWidth));
-  const height = Math.max(1, Math.round((geometryResult.height / geometryResult.width) * width));
+  const height = Math.max(1, Math.round((sourceHeight / sourceWidth) * width));
 
   throwIfAborted(options.signal);
 
   const context = createPreviewContext(width, height);
 
-  context.drawImage(geometryResult.canvas, 0, 0, width, height);
+  context.drawImage(source, 0, 0, width, height);
   const imageData = context.getImageData(0, 0, width, height);
   const backendHint = getPreviewBackendHintForSteps(tonalSteps);
 

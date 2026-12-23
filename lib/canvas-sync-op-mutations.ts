@@ -78,6 +78,20 @@ export function remapNodeIdInCanvasSyncOp(
       payload: { ...op.payload, nodeId: toNodeId as Id<"nodes"> },
     };
   }
+  if (op.type === "batchMoveNodes") {
+    if (!op.payload.moves.some((move) => move.nodeId === fromNodeId)) return op;
+    return {
+      ...op,
+      payload: {
+        ...op.payload,
+        moves: op.payload.moves.map((move) =>
+          move.nodeId === fromNodeId
+            ? { ...move, nodeId: toNodeId as Id<"nodes"> }
+            : move,
+        ),
+      },
+    };
+  }
   if (op.type === "setNodeParent") {
     let changed = false;
     const next = { ...op.payload };
@@ -173,6 +187,9 @@ export function canvasSyncOpTouchesNodeId(
   }
   if (op.type === "splitEdgeAtExistingNode") {
     return nodeIdSet.has(op.payload.middleNodeId);
+  }
+  if (op.type === "batchMoveNodes") {
+    return op.payload.moves.some((move) => nodeIdSet.has(move.nodeId));
   }
   if (op.type === "batchRemoveNodes") {
     return op.payload.nodeIds.some((nodeId) => nodeIdSet.has(nodeId));

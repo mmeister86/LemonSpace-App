@@ -49,6 +49,50 @@ describe("canvas flow reconciliation helpers", () => {
     );
   });
 
+  const stableEdgeArgs = (previousEdges: RFEdge[]) => ({
+    previousEdges,
+    convexEdges: [
+      {
+        _id: asEdgeId("edge-1"),
+        sourceNodeId: asNodeId("node-a"),
+        targetNodeId: asNodeId("node-b"),
+        sourceHandle: undefined,
+        targetHandle: undefined,
+      },
+    ],
+    convexNodes: [
+      { _id: asNodeId("node-a"), type: "image" as const },
+      { _id: asNodeId("node-b"), type: "compare" as const },
+    ],
+    previousConvexNodeIdsSnapshot: new Set(["node-a", "node-b"]),
+    pendingRemovedEdgeIds: new Set<string>(),
+    pendingConnectionCreateIds: new Set<string>(),
+    resolvedRealIdByClientRequest: new Map<string, Id<"nodes">>(),
+    localNodeIds: new Set<string>(),
+    isAnyNodeDragging: false,
+    colorMode: "light" as const,
+  });
+
+  it("returns previous edge objects when nothing about them changed", () => {
+    const first = reconcileCanvasFlowEdges(stableEdgeArgs([]));
+    const second = reconcileCanvasFlowEdges(stableEdgeArgs(first.edges));
+
+    expect(second.edges).toHaveLength(1);
+    expect(second.edges[0]).toBe(first.edges[0]);
+  });
+
+  it("returns a new edge object when its style value changed", () => {
+    const first = reconcileCanvasFlowEdges(stableEdgeArgs([]));
+    const staleEdge: RFEdge = {
+      ...first.edges[0]!,
+      style: { ...(first.edges[0]!.style ?? {}), stroke: "rgb(1, 2, 3)" },
+    };
+    const second = reconcileCanvasFlowEdges(stableEdgeArgs([staleEdge]));
+
+    expect(second.edges[0]).not.toBe(staleEdge);
+    expect(second.edges[0]!.style).toEqual(first.edges[0]!.style);
+  });
+
   it("remaps optimistic endpoints to resolved real node ids", () => {
     const previousEdges: RFEdge[] = [
       {

@@ -4,6 +4,11 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  areEdgeListsEqual,
+  selectConnectedEdges,
+} from "@/components/canvas/nodes/connected-edges-selector";
+
 const mocks = vi.hoisted(() => ({
   queueNodeDataUpdate: vi.fn(async () => undefined),
   queueNodeResize: vi.fn(async () => undefined),
@@ -20,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   setNodes: vi.fn(),
   deleteElements: vi.fn(async () => undefined),
   updateNodeInternals: vi.fn(),
+  syncOverrides: {} as { queueNodeResize?: (...args: unknown[]) => Promise<undefined> },
   nodeResizeControlProps: [] as Array<{
     minWidth?: number;
     minHeight?: number;
@@ -66,7 +72,7 @@ vi.mock("@xyflow/react", () => ({
 vi.mock("@/components/canvas/canvas-sync-context", () => ({
   useCanvasSync: () => ({
     queueNodeDataUpdate: mocks.queueNodeDataUpdate,
-    queueNodeResize: mocks.queueNodeResize,
+    queueNodeResize: mocks.syncOverrides.queueNodeResize ?? mocks.queueNodeResize,
   }),
 }));
 
@@ -103,6 +109,7 @@ describe("BaseNodeWrapper", () => {
     mocks.deleteElements.mockClear();
     mocks.updateNodeInternals.mockClear();
     mocks.nodeResizeControlProps.length = 0;
+    mocks.syncOverrides.queueNodeResize = undefined;
 
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -146,6 +153,35 @@ describe("BaseNodeWrapper", () => {
       );
     });
   }
+
+  it("does not recreate observers when queueNodeResize changes identity", async () => {
+    const originalResizeObserver = globalThis.ResizeObserver;
+    let constructed = 0;
+    class CountingResizeObserver {
+      constructor() {
+        constructed += 1;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    globalThis.ResizeObserver =
+      CountingResizeObserver as unknown as typeof ResizeObserver;
+
+    try {
+      mocks.syncOverrides.queueNodeResize = async () => undefined;
+      await renderWrapper({ label: "Frame" }, true);
+      const constructedAfterMount = constructed;
+      expect(constructedAfterMount).toBeGreaterThan(0);
+
+      mocks.syncOverrides.queueNodeResize = async () => undefined;
+      await renderWrapper({ label: "Frame" }, true);
+
+      expect(constructed).toBe(constructedAfterMount);
+    } finally {
+      globalThis.ResizeObserver = originalResizeObserver;
+    }
+  });
 
   it("shows favorite toggle with duplicate and delete controls for selected nodes", async () => {
     await renderWrapper({ label: "Frame" }, true);
@@ -1164,5 +1200,26 @@ describe("canvas node metadata helpers", () => {
       isCollapsed: true,
       expandedSize: { width: 320, height: 660 },
     });
+  });
+});
+
+describe("connected edge selection", () => {
+  const edge = (id: string, source: string, target: string) => ({ id, source, target });
+
+  it("selects only edges connected to this node", () => {
+    const mine = edge("e1", "node-1", "node-2");
+    const other = edge("e2", "node-3", "node-4");
+    const select = selectConnectedEdges("node-1");
+
+    const before = select({ edges: [mine, other] });
+    expect(before).toEqual([mine]);
+
+    // Edge array replaced, unrelated edge swapped: connected edges unchanged.
+    const afterUnrelated = select({ edges: [mine, edge("e2", "node-3", "node-5")] });
+    expect(areEdgeListsEqual(before, afterUnrelated)).toBe(true);
+
+    // New edge connected to this node: lists differ.
+    const afterAdded = select({ edges: [mine, other, edge("e3", "node-6", "node-1")] });
+    expect(areEdgeListsEqual(before, afterAdded)).toBe(false);
   });
 });

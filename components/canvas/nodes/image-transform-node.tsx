@@ -11,7 +11,7 @@ import { useTranslations } from "next-intl";
 import { Camera, ImageOff, Loader2, Sparkles, Wand2 } from "lucide-react";
 
 import { useCanvasPlacement } from "@/components/canvas/canvas-placement-context";
-import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
+import { useCanvasSync, useCanvasSyncStatus } from "@/components/canvas/canvas-sync-context";
 import CanvasHandle from "@/components/canvas/canvas-handle";
 import BaseNodeWrapper from "@/components/canvas/nodes/base-node-wrapper";
 import { useZoomAwarePreviewQuality } from "@/components/canvas/use-zoom-aware-preview-quality";
@@ -60,7 +60,8 @@ export function ImageTransformNodeBody({
   width?: number;
 }) {
   const t = useTranslations("imageTransformNode");
-  const { queueNodeDataUpdate, status } = useCanvasSync();
+  const { queueNodeDataUpdate } = useCanvasSync();
+  const status = useCanvasSyncStatus();
   const { createNodeConnectedFromSource } = useCanvasPlacement();
   const { getNode } = useReactFlow();
   const edges = useStore((store) => store.edges);

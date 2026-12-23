@@ -12,7 +12,7 @@ import { NODE_DEFAULTS, NODE_HANDLE_MAP } from "@/lib/canvas-utils";
 describe("mask node compatibility", () => {
   it("registers persisted mask nodes across schema, catalog, React Flow, defaults, and handles", () => {
     expect(CANVAS_NODE_TYPES).toContain("mask");
-    expect(nodeTypes.mask).toBeTypeOf("function");
+    expect(nodeTypes.mask).toBeDefined();
 
     const catalogEntry = NODE_CATALOG.find((entry) => entry.type === "mask");
     expect(catalogEntry).toMatchObject({

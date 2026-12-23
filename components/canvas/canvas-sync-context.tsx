@@ -9,13 +9,13 @@ import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 import type { Id } from "@/convex/_generated/dataModel";
 
-type CanvasSyncStatus = {
+export type CanvasSyncStatus = {
   pendingCount: number;
   isSyncing: boolean;
   isOffline: boolean;
 };
 
-type CanvasSyncContextValue = {
+export type CanvasSyncActions = {
   queueNodeDataUpdate: (args: { nodeId: Id<"nodes">; data: unknown }) => Promise<void>;
   queueNodeResize: (args: {
     nodeId: Id<"nodes">;
@@ -33,27 +33,41 @@ type CanvasSyncContextValue = {
     }>;
   }) => Promise<unknown>;
   notifyOfflineUnsupported?: (label: string) => void;
-  status: CanvasSyncStatus;
 };
 
-const CanvasSyncContext = createContext<CanvasSyncContextValue | null>(null);
+const CanvasSyncActionsContext = createContext<CanvasSyncActions | null>(null);
+const CanvasSyncStatusContext = createContext<CanvasSyncStatus | null>(null);
 
 export function CanvasSyncProvider({
-  value,
+  actions,
+  status,
   children,
 }: {
-  value: CanvasSyncContextValue;
+  actions: CanvasSyncActions;
+  status: CanvasSyncStatus;
   children: ReactNode;
 }) {
   return (
-    <CanvasSyncContext.Provider value={value}>{children}</CanvasSyncContext.Provider>
+    <CanvasSyncActionsContext.Provider value={actions}>
+      <CanvasSyncStatusContext.Provider value={status}>
+        {children}
+      </CanvasSyncStatusContext.Provider>
+    </CanvasSyncActionsContext.Provider>
   );
 }
 
-export function useCanvasSync(): CanvasSyncContextValue {
-  const context = useContext(CanvasSyncContext);
+export function useCanvasSync(): CanvasSyncActions {
+  const context = useContext(CanvasSyncActionsContext);
   if (!context) {
     throw new Error("useCanvasSync must be used within CanvasSyncProvider");
+  }
+  return context;
+}
+
+export function useCanvasSyncStatus(): CanvasSyncStatus {
+  const context = useContext(CanvasSyncStatusContext);
+  if (!context) {
+    throw new Error("useCanvasSyncStatus must be used within CanvasSyncProvider");
   }
   return context;
 }

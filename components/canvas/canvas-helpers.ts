@@ -5,7 +5,10 @@
 
 import type { DefaultEdgeOptions, Edge as RFEdge, Node as RFNode } from "@xyflow/react";
 
-import { readCanvasOps } from "@/lib/canvas-local-persistence";
+import {
+  readCanvasOps,
+  type CanvasPendingOp,
+} from "@/lib/canvas-local-persistence";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { CanvasNodeDeleteBlockReason } from "@/lib/toast";
 import {
@@ -17,6 +20,7 @@ import {
   readNodeBypassed,
   readNodeCollapsed,
 } from "@/lib/canvas-node-favorite";
+import { isJsonDeepEqual } from "@/lib/json-deep-equal";
 import { NODE_HANDLE_MAP } from "@/lib/canvas-utils";
 import { resolveCanvasMagnetTarget } from "@/components/canvas/canvas-connection-magnetism";
 
@@ -80,6 +84,18 @@ function projectCollapsedNodeDimensions(node: RFNode): RFNode {
       (node as { measured?: Partial<Record<"width", unknown>> }).measured?.width,
     ) ??
     0;
+
+  const measured = (node as { measured?: { width?: unknown; height?: unknown } }).measured;
+  if (
+    (node as { width?: unknown }).width === width &&
+    (node as { height?: unknown }).height === COLLAPSED_NODE_HEIGHT &&
+    measured?.width === width &&
+    measured?.height === COLLAPSED_NODE_HEIGHT &&
+    node.style?.width === width &&
+    node.style?.height === COLLAPSED_NODE_HEIGHT
+  ) {
+    return node;
+  }
 
   return {
     ...node,
@@ -1117,11 +1133,12 @@ function isSplitEdgeOpPayload(
   return typeof record.splitEdgeId === "string";
 }
 
-export function getPendingMovePinsFromLocalOps(
-  canvasId: string,
-): Map<string, { x: number; y: number }> {
-  const pins = new Map<string, { x: number; y: number }>();
-  for (const op of readCanvasOps(canvasId)) {
+type PendingMovePins = Map<string, { x: number; y: number }>;
+type PendingNodeSizePins = Map<string, { width: number; height: number }>;
+
+function derivePendingMovePins(ops: readonly CanvasPendingOp[]): PendingMovePins {
+  const pins: PendingMovePins = new Map();
+  for (const op of ops) {
     if (op.type === "moveNode" && isMoveNodeOpPayload(op.payload)) {
       pins.set(op.payload.nodeId as string, {
         x: op.payload.positionX,
@@ -1153,11 +1170,11 @@ export function getPendingMovePinsFromLocalOps(
   return pins;
 }
 
-export function getPendingRemovedEdgeIdsFromLocalOps(
-  canvasId: string,
+function derivePendingRemovedEdgeIds(
+  ops: readonly CanvasPendingOp[],
 ): Set<string> {
   const edgeIds = new Set<string>();
-  for (const op of readCanvasOps(canvasId)) {
+  for (const op of ops) {
     if (op.type === "removeEdge" && isRemoveEdgeOpPayload(op.payload)) {
       edgeIds.add(op.payload.edgeId as string);
       continue;
@@ -1173,11 +1190,11 @@ export function getPendingRemovedEdgeIdsFromLocalOps(
   return edgeIds;
 }
 
-export function getPendingRemovedNodeIdsFromLocalOps(
-  canvasId: string,
+function derivePendingRemovedNodeIds(
+  ops: readonly CanvasPendingOp[],
 ): Set<string> {
   const nodeIds = new Set<string>();
-  for (const op of readCanvasOps(canvasId)) {
+  for (const op of ops) {
     if (op.type !== "batchRemoveNodes" || !isBatchRemoveNodesOpPayload(op.payload)) {
       continue;
     }
@@ -1188,13 +1205,12 @@ export function getPendingRemovedNodeIdsFromLocalOps(
   return nodeIds;
 }
 
-export function getPendingNodeSizePinsFromLocalOps(
-  canvasId: string,
-): Map<string, { width: number; height: number }> {
-  const pins = new Map<string, { width: number; height: number }>();
-  const removedNodeIds = getPendingRemovedNodeIdsFromLocalOps(canvasId);
-
-  for (const op of readCanvasOps(canvasId)) {
+function derivePendingNodeSizePins(
+  ops: readonly CanvasPendingOp[],
+  removedNodeIds: ReadonlySet<string>,
+): PendingNodeSizePins {
+  const pins: PendingNodeSizePins = new Map();
+  for (const op of ops) {
     if (op.type !== "resizeNode" || !isResizeNodeOpPayload(op.payload)) {
       continue;
     }
@@ -1207,8 +1223,45 @@ export function getPendingNodeSizePinsFromLocalOps(
       height: op.payload.height,
     });
   }
-
   return pins;
+}
+
+export function getPendingMovePinsFromLocalOps(canvasId: string): PendingMovePins {
+  return derivePendingMovePins(readCanvasOps(canvasId));
+}
+
+export function getPendingRemovedEdgeIdsFromLocalOps(
+  canvasId: string,
+): Set<string> {
+  return derivePendingRemovedEdgeIds(readCanvasOps(canvasId));
+}
+
+export function getPendingRemovedNodeIdsFromLocalOps(
+  canvasId: string,
+): Set<string> {
+  return derivePendingRemovedNodeIds(readCanvasOps(canvasId));
+}
+
+export function getPendingNodeSizePinsFromLocalOps(
+  canvasId: string,
+): PendingNodeSizePins {
+  const ops = readCanvasOps(canvasId);
+  return derivePendingNodeSizePins(ops, derivePendingRemovedNodeIds(ops));
+}
+
+/** Reads the local op list once and derives the three node-related pending-op projections from it. */
+export function getPendingNodeOpsProjection(canvasId: string): {
+  removedNodeIds: Set<string>;
+  movePins: PendingMovePins;
+  nodeSizePins: PendingNodeSizePins;
+} {
+  const ops = readCanvasOps(canvasId);
+  const removedNodeIds = derivePendingRemovedNodeIds(ops);
+  return {
+    removedNodeIds,
+    movePins: derivePendingMovePins(ops),
+    nodeSizePins: derivePendingNodeSizePins(ops, removedNodeIds),
+  };
 }
 
 export function mergeNodesPreservingLocalState(
@@ -1268,13 +1321,16 @@ export function mergeNodesPreservingLocalState(
       previousNode.position.y === incomingNode.position.y &&
       previousWidth === incomingWidth &&
       previousHeight === incomingHeight &&
-      shallowEqualRecord(previousData, incomingData);
+      isJsonDeepEqual(previousData, incomingData);
 
     if (isStructurallyEqual) {
-      return projectIncomingCollapsedDimensions({
-        ...previousNode,
-        style: incomingNode.style,
-      });
+      const styleUnchanged = shallowEqualRecord(
+        (previousNode.style ?? {}) as Record<string, unknown>,
+        (incomingNode.style ?? {}) as Record<string, unknown>,
+      );
+      return projectIncomingCollapsedDimensions(
+        styleUnchanged ? previousNode : { ...previousNode, style: incomingNode.style },
+      );
     }
 
     if (incomingNode.type === "prompt") {

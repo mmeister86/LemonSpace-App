@@ -245,7 +245,9 @@ export default defineSchema({
   })
     .index("by_owner_updated", ["ownerId", "updatedAt"])
     .index("by_owner_kind_updated", ["ownerId", "kind", "updatedAt"])
-    .index("by_owner_dedupe", ["ownerId", "dedupeKey"]),
+    .index("by_owner_dedupe", ["ownerId", "dedupeKey"])
+    .index("by_owner_storage", ["ownerId", "storageId"])
+    .index("by_owner_preview_storage", ["ownerId", "previewStorageId"]),
 
   // ==========================================================================
   // Credit-System

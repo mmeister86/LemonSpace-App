@@ -5,10 +5,14 @@
  * Renders and manages the Canvas use node local data node. Keep node-local UI state separate from persisted node data and use shared wrappers/handles for policy parity.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useStoreApi } from "@xyflow/react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useCanvasGraphPreviewOverrides } from "@/components/canvas/canvas-graph-context";
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
+
+/** Pause after the last slider/crop tick before the change is persisted. */
+export const NODE_SLIDER_SAVE_DELAY_MS = 250;
 
 function hashNodeData(value: unknown): string {
   return JSON.stringify(value);
@@ -72,6 +76,7 @@ export function useNodeLocalData<T>({
   const localChangeVersionRef = useRef(0);
   const acknowledgedSaveVersionRef = useRef(0);
   const isMountedRef = useRef(true);
+  const flowStoreApi = useStoreApi();
 
   useEffect(() => {
     localDataRef.current = localData;
@@ -162,10 +167,27 @@ export function useNodeLocalData<T>({
     };
   }, [clearPreviewNodeDataOverride, data, debugLabel, nodeId, normalize, previewOverrideEnabled]);
 
+  // Layout-effect cleanups run before passive ones, so the pending save is
+  // flushed before the debounce hook's own unmount cleanup can touch its timer.
+  // A node that is culled off-screen or whose drawer closes is still in the
+  // React Flow store, so its pending change is saved. A deleted node is removed
+  // from the store before this component unmounts, so its pending save is
+  // dropped instead of queueing an updateData for a node that no longer exists.
+  // Read through getState() (non-subscribing) at cleanup time.
+  useLayoutEffect(() => {
+    return () => {
+      if (flowStoreApi.getState().nodeLookup.has(nodeId)) {
+        queueSave.flush();
+      } else {
+        queueSave.cancel();
+      }
+    };
+  }, [flowStoreApi, nodeId, queueSave]);
+
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
-      queueSave.cancel();
       if (previewOverrideEnabled) {
         clearPreviewNodeDataOverride(nodeId);
       }
@@ -212,9 +234,17 @@ export function useNodeLocalData<T>({
     [debugLabel, nodeId, previewOverrideEnabled, queueSave, setPreviewNodeDataOverride],
   );
 
+  // Saves a pending change now instead of after the debounce delay. Call it
+  // when an interaction ends (slider released, crop drag finished), so the
+  // change is in the undo history before the user can press undo.
+  const flushPendingSave = useCallback(() => {
+    queueSave.flush();
+  }, [queueSave]);
+
   return {
     localData,
     applyLocalData,
     updateLocalData,
+    flushPendingSave,
   };
 }

@@ -10,7 +10,7 @@ import {
   BaseEdge,
   EdgeLabelRenderer,
   getBezierPath,
-  useViewport,
+  useStore,
   type EdgeProps,
 } from "@xyflow/react";
 import { Plus } from "lucide-react";
@@ -62,7 +62,7 @@ export default function DefaultEdge({
 }: DefaultEdgeProps) {
   const [isEdgeHovered, setIsEdgeHovered] = useState(false);
   const [isButtonHovered, setIsButtonHovered] = useState(false);
-  const { zoom } = useViewport();
+  const buttonScale = useStore((state) => getEdgeInsertButtonScale(state.transform[2]));
 
   const [edgePath, labelX, labelY] = useMemo(
     () =>
@@ -80,7 +80,6 @@ export default function DefaultEdge({
   const resolvedEdgeId = edgeId ?? id;
   const canInsert = Boolean(onInsertClick) && !disabled;
   const isInsertVisible = canInsert && (isMenuOpen || isEdgeHovered || isButtonHovered);
-  const buttonScale = getEdgeInsertButtonScale(zoom);
 
   const handleInsertClick = (event: MouseEvent<HTMLButtonElement>) => {
     if (!onInsertClick || disabled) {

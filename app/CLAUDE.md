@@ -14,6 +14,7 @@ app/
 ├── (app)/                        ← Authentifizierte App-Routen
 │   ├── canvas/[canvasId]/        ← Canvas-Editor
 │   │   ├── page.tsx              ← SSR-Auth/ID-Validation, rendert dann `CanvasShell`
+│   │   ├── loading.tsx           ← Skeleton während der Canvas-Route lädt
 │   │   └── error.tsx             ← Error Boundary für Canvas
 │   └── settings/
 │       └── billing/              ← Billing-Einstellungen
@@ -27,6 +28,7 @@ app/
 │   ├── ai-stream/agent/          ← AI-SDK-Streaming für Agent-Runs
 │   └── pexels-video/             ← Pexels Video Proxy
 └── dashboard/                    ← Dashboard nach Login
+    ├── loading.tsx               ← Skeleton während das Dashboard lädt
     └── usage/                    ← Verbrauch & Aktivitäten Detailseite
 ```
 
@@ -69,6 +71,7 @@ Server Component. Initialisiert:
 - Trusted Origins: `https://app.lemonspace.io`, `http://localhost:3000`
 - Sign-In unterstützt `email+password` **und** `magic link` (`authClient.signIn.magicLink`)
 - Dashboard-Route (`app/dashboard/page.tsx`) redirectet bei fehlender Session explizit nach `/auth/sign-in`, damit kein permanenter Loading-State entsteht
+- `loading.tsx` öffnet einen Suspense-Boundary; ein `redirect()` in der Seite würde dann nur noch als Meta-Tag statt als 307 ausgeliefert. Deshalb führen `app/dashboard/layout.tsx` und `app/(app)/canvas/[canvasId]/layout.tsx` (außerhalb des jeweiligen `loading.tsx`) denselben `isAuthenticated()`-Check mit Redirect nach `/auth/sign-in` aus wie die Seiten: Signed-out-Hard-Loads von `/dashboard` und `/canvas/<id>` erhalten einen echten Redirect. `app/(app)/layout.tsx` redirectet nicht, weil `/settings/billing` keinen serverseitigen Auth-Check hat. Akzeptierte Folge: Ein Hard-Load einer unbekannten oder ungültigen Canvas-ID streamt die Not-Found-UI mit HTTP 200 (plus `noindex`) statt 404.
 - Verbrauchs-Route (`app/dashboard/usage/page.tsx`) nutzt denselben SSR-Auth-Redirect und rendert danach die filterbare Credit-Aktivitätsansicht; Filter, Sortierung und Pagination laufen lokal auf dem gecachten Datensatz
 
 ---

@@ -181,4 +181,24 @@ describe("projectCanvasFavoritesVisibility", () => {
     expect(result.nodes[1]?.style).toMatchObject({ opacity: 0.28, filter: "saturate(0.55)" });
     expect(result.edges[0]?.style).toMatchObject({ opacity: 0.18 });
   });
+
+  it("returns the input arrays by reference when no element was replaced", () => {
+    const nodes = [createNode("node-a", { label: "first" })];
+    const edges = [createEdge("edge-ab", "node-a", "node-b")];
+
+    const result = projectCanvasFavoritesVisibility({ nodes, edges, favoritesOnly: false });
+
+    expect(result.nodes).toBe(nodes);
+    expect(result.edges).toBe(edges);
+  });
+
+  it("returns new arrays when at least one element was dimmed", () => {
+    const nodes = [createNode("node-a", { label: "first" })];
+    const edges = [createEdge("edge-ab", "node-a", "node-b")];
+
+    const result = projectCanvasFavoritesVisibility({ nodes, edges, favoritesOnly: true });
+
+    expect(result.nodes).not.toBe(nodes);
+    expect(result.edges).not.toBe(edges);
+  });
 });

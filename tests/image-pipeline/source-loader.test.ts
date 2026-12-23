@@ -229,6 +229,68 @@ describe("loadSourceBitmap", () => {
     expect(fetch).toHaveBeenCalledTimes(urls.length + 1);
   });
 
+  it("evicts least recently used bitmaps when the byte budget is exceeded", async () => {
+    const subject = await importSubject();
+    const { SOURCE_BITMAP_CACHE_MAX_BYTES, SOURCE_BITMAP_CACHE_MAX_ENTRIES, loadSourceBitmap } =
+      subject;
+
+    expect(SOURCE_BITMAP_CACHE_MAX_BYTES).toBe(384 * 1024 * 1024);
+
+    // 4096 x 4096 x 4 bytes = 64 MiB each: six fit, the seventh exceeds the budget.
+    const bitmaps = Array.from(
+      { length: 7 },
+      () => ({ width: 4096, height: 4096, close: vi.fn() }) as unknown as ImageBitmap,
+    );
+    expect(bitmaps.length).toBeLessThan(SOURCE_BITMAP_CACHE_MAX_ENTRIES);
+    let bitmapIndex = 0;
+
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn().mockImplementation(async () => bitmaps[bitmapIndex++] ?? bitmaps[0]),
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async (input: string | URL | Request) => ({
+        ok: true,
+        status: 200,
+        blob: vi.fn().mockResolvedValue(new Blob([String(input)])),
+      })),
+    );
+
+    const urls = bitmaps.map((_, index) => `https://cdn.example.com/big-${index}.png`);
+    for (const url of urls) {
+      await loadSourceBitmap(url);
+    }
+
+    expect(bitmaps[0].close).toHaveBeenCalledTimes(1);
+    for (const evictionSurvivor of bitmaps.slice(1)) {
+      expect(evictionSurvivor.close).not.toHaveBeenCalled();
+    }
+
+    expect(fetch).toHaveBeenCalledTimes(7);
+    await loadSourceBitmap(urls[1]);
+    expect(fetch).toHaveBeenCalledTimes(7);
+    await loadSourceBitmap(urls[0]);
+    expect(fetch).toHaveBeenCalledTimes(8);
+  });
+
+  it("keeps a single bitmap that is larger than the whole budget", async () => {
+    const { loadSourceBitmap } = await importSubject();
+    const huge = { width: 16384, height: 16384, close: vi.fn() } as unknown as ImageBitmap;
+
+    vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(huge));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, status: 200, blob: vi.fn().mockResolvedValue(blob) }),
+    );
+
+    await expect(loadSourceBitmap("https://cdn.example.com/huge.png")).resolves.toBe(huge);
+    await expect(loadSourceBitmap("https://cdn.example.com/huge.png")).resolves.toBe(huge);
+
+    expect(huge.close).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("closes evicted bitmaps and disposes the remaining cache explicitly", async () => {
     const subject = (await importSubject()) as typeof import("@/lib/image-pipeline/source-loader") & {
       SOURCE_BITMAP_CACHE_MAX_ENTRIES?: number;
@@ -1413,5 +1475,330 @@ describe("loadSourceBitmap", () => {
       expect.objectContaining({ steps: [tonalStep], width: 100, height: 100 }),
     );
     vi.doUnmock("@/lib/image-pipeline/backend/backend-router");
+  });
+
+  describe("transient bitmap ownership in mixer compositions", () => {
+    async function composeWithProcessedAndTextLayers() {
+      vi.doMock("@/lib/image-pipeline/backend/backend-router", () => ({
+        runFullPipelineWithBackendRouter: vi.fn(),
+      }));
+      const sourceBitmap = { width: 200, height: 100, close: vi.fn() } as unknown as ImageBitmap;
+      const created: Array<{ width: number; height: number; close: ReturnType<typeof vi.fn> }> = [];
+      const nativeCreateElement = document.createElement.bind(document);
+      vi.spyOn(document, "createElement").mockImplementation((tagName: string) => {
+        if (tagName.toLowerCase() !== "canvas") {
+          return nativeCreateElement(tagName);
+        }
+
+        const context = {
+          clearRect: vi.fn(),
+          drawImage: vi.fn(),
+          getImageData: vi.fn().mockReturnValue({ data: new Uint8ClampedArray(4) }),
+          putImageData: vi.fn(),
+          save: vi.fn(),
+          restore: vi.fn(),
+          beginPath: vi.fn(),
+          rect: vi.fn(),
+          clip: vi.fn(),
+          translate: vi.fn(),
+          rotate: vi.fn(),
+        };
+        return { width: 0, height: 0, getContext: () => context } as unknown as HTMLCanvasElement;
+      });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: true,
+          status: 200,
+          headers: { get: () => "image/png" },
+          blob: vi.fn().mockResolvedValue(new Blob(["original"])),
+        }),
+      );
+      vi.stubGlobal(
+        "createImageBitmap",
+        vi.fn().mockImplementation(async (input: unknown) => {
+          if (input instanceof Blob) {
+            return sourceBitmap;
+          }
+          const canvas = input as HTMLCanvasElement;
+          const next = { width: canvas.width, height: canvas.height, close: vi.fn() };
+          created.push(next);
+          return next as unknown as ImageBitmap;
+        }),
+      );
+
+      const { loadRenderSourceBitmap } = await importSubject();
+      const layerBase = {
+        x: 0,
+        y: 0,
+        width: 1,
+        height: 1,
+        rotation: 0,
+        crop: { left: 0, top: 0, right: 0, bottom: 0 },
+        opacity: 100,
+        blendMode: "normal" as const,
+        visible: true,
+        locked: false,
+      };
+
+      const result = await loadRenderSourceBitmap({
+        sourceComposition: {
+          kind: "mixer",
+          stage: null,
+          layers: [
+            {
+              ...layerBase,
+              id: "plain",
+              handleId: "layer-in",
+              source: { kind: "image", url: "https://cdn.example.com/original.png" },
+            },
+            {
+              ...layerBase,
+              id: "processed",
+              handleId: "layer-in-2",
+              source: {
+                kind: "image",
+                url: "https://cdn.example.com/original.png",
+                steps: [{ nodeId: "curves", type: "curves", params: {} }],
+              },
+            },
+            {
+              ...layerBase,
+              id: "text",
+              handleId: "layer-in-3",
+              source: {
+                kind: "text",
+                content: "",
+                richText: { format: "editorjs", blocks: [] },
+                width: 50,
+                height: 50,
+              },
+            },
+          ],
+          blendMode: "normal",
+          opacity: 100,
+          overlayX: 0,
+          overlayY: 0,
+          overlayWidth: 1,
+          overlayHeight: 1,
+          cropLeft: 0,
+          cropTop: 0,
+          cropRight: 0,
+          cropBottom: 0,
+        } as never,
+      });
+
+      vi.doUnmock("@/lib/image-pipeline/backend/backend-router");
+      return { result, sourceBitmap, created };
+    }
+
+    it("closes per-layer processed bitmaps after composing", async () => {
+      const { result, created } = await composeWithProcessedAndTextLayers();
+
+      // Created in order: processed layer, text layer, composed result.
+      expect(created).toHaveLength(3);
+      const [processed, text, composed] = created;
+      expect(result).toBe(composed);
+      expect(processed.close).toHaveBeenCalledTimes(1);
+      expect(text.close).toHaveBeenCalledTimes(1);
+      expect(composed.close).not.toHaveBeenCalled();
+    });
+
+    it("does not close cached source bitmaps after composing", async () => {
+      const { sourceBitmap } = await composeWithProcessedAndTextLayers();
+
+      expect(sourceBitmap.close).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("pinning composition sources against cache eviction", () => {
+    const layerBase = {
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+      rotation: 0,
+      crop: { left: 0, top: 0, right: 0, bottom: 0 },
+      opacity: 100,
+      blendMode: "normal" as const,
+      visible: true,
+      locked: false,
+    };
+
+    function imageLayer(id: string, url: string) {
+      return { ...layerBase, id, handleId: id, source: { kind: "image" as const, url } };
+    }
+
+    function textLayer(id: string) {
+      return {
+        ...layerBase,
+        id,
+        handleId: id,
+        source: {
+          kind: "text" as const,
+          content: "",
+          richText: { format: "editorjs", blocks: [] },
+          width: 50,
+          height: 50,
+        },
+      };
+    }
+
+    function mixer(layers: unknown[]) {
+      return {
+        kind: "mixer",
+        stage: { width: 64, height: 64 },
+        layers,
+        blendMode: "normal",
+        opacity: 100,
+        overlayX: 0,
+        overlayY: 0,
+        overlayWidth: 1,
+        overlayHeight: 1,
+        cropLeft: 0,
+        cropTop: 0,
+        cropRight: 0,
+        cropBottom: 0,
+      } as never;
+    }
+
+    // Each URL decodes to a bitmap of the given square size. `held` URLs block their fetch
+    // until released. createImageBitmap(canvas) yields small tracked "created" bitmaps.
+    async function setup(
+      sizes: Record<string, number>,
+      options: { held?: string[]; failing?: string[] } = {},
+    ) {
+      const bitmaps = new Map<string, ImageBitmap & { close: ReturnType<typeof vi.fn> }>();
+      const blobToUrl = new Map<Blob, string>();
+      const gates = new Map<string, Deferred<void>>();
+      for (const url of options.held ?? []) {
+        gates.set(url, createDeferred<void>());
+      }
+      for (const [url, size] of Object.entries(sizes)) {
+        bitmaps.set(url, { width: size, height: size, close: vi.fn() } as never);
+      }
+      const created: Array<{ close: ReturnType<typeof vi.fn> }> = [];
+      const closedWhenComposing: boolean[][] = [];
+
+      const nativeCreateElement = document.createElement.bind(document);
+      vi.spyOn(document, "createElement").mockImplementation((tagName: string) => {
+        if (tagName.toLowerCase() !== "canvas") {
+          return nativeCreateElement(tagName);
+        }
+        const context = {
+          clearRect: vi.fn(),
+          drawImage: vi.fn(),
+          save: vi.fn(),
+          restore: vi.fn(),
+          beginPath: vi.fn(),
+          rect: vi.fn(),
+          clip: vi.fn(),
+          translate: vi.fn(),
+          rotate: vi.fn(),
+        };
+        return { width: 0, height: 0, getContext: () => context } as unknown as HTMLCanvasElement;
+      });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockImplementation(async (input: string | URL | Request) => {
+          const url = String(input);
+          await gates.get(url)?.promise;
+          if (options.failing?.includes(url)) {
+            throw new Error("network down");
+          }
+          const fetchedBlob = new Blob([url]);
+          blobToUrl.set(fetchedBlob, url);
+          return {
+            ok: true,
+            status: 200,
+            headers: { get: () => "image/png" },
+            blob: vi.fn().mockResolvedValue(fetchedBlob),
+          };
+        }),
+      );
+      vi.stubGlobal(
+        "createImageBitmap",
+        vi.fn().mockImplementation(async (input: unknown) => {
+          if (input instanceof Blob) {
+            return bitmaps.get(blobToUrl.get(input)!)!;
+          }
+          const next = { width: 1, height: 1, close: vi.fn() };
+          created.push(next);
+          closedWhenComposing.push([...bitmaps.values()].map((bitmap) => bitmap.close.mock.calls.length > 0));
+          return next as unknown as ImageBitmap;
+        }),
+      );
+
+      const subject = await importSubject();
+      return {
+        ...subject,
+        bitmaps,
+        gates,
+        created,
+        closedWhenComposing,
+      };
+    }
+
+    const bigUrls = Array.from({ length: 7 }, (_, index) => `https://cdn.example.com/big-${index}.png`);
+    const bigSizes = Object.fromEntries(bigUrls.map((url) => [url, 4096]));
+
+    it("does not evict a cached layer source while its composition is in flight", async () => {
+      const env = await setup(bigSizes);
+
+      const result = await env.loadRenderSourceBitmap({
+        sourceComposition: mixer(bigUrls.map((url, index) => imageLayer(`l${index}`, url))),
+      });
+
+      expect(result).toBe(env.created[0]);
+      // 7 x 64 MiB exceeds the 384 MiB budget, yet nothing was closed when composing finished.
+      expect(env.closedWhenComposing[0]).toEqual(bigUrls.map(() => false));
+    });
+
+    it("a concurrent load cannot evict a source pinned by an in-flight composition", async () => {
+      const a = "https://cdn.example.com/a.png";
+      const b = "https://cdn.example.com/b.png";
+      const c = "https://cdn.example.com/c.png";
+      const env = await setup({ [a]: 4096, [b]: 4096, [c]: 16384 }, { held: [b] });
+
+      const composition = env.loadRenderSourceBitmap({
+        sourceComposition: mixer([imageLayer("a", a), imageLayer("b", b)]),
+      });
+      await vi.waitFor(() => expect(env.bitmaps.get(a)).toBeDefined());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      await env.loadSourceBitmap(c);
+      expect(env.bitmaps.get(a)!.close).not.toHaveBeenCalled();
+
+      env.gates.get(b)!.resolve();
+      const result = await composition;
+      expect(result).toBe(env.created[0]);
+      // a and b (pinned) are intact; the unpinned oversized c may be evicted meanwhile.
+      expect(env.closedWhenComposing[0].slice(0, 2)).toEqual([false, false]);
+    });
+
+    it("re-establishes the byte budget after the composition finishes", async () => {
+      const env = await setup(bigSizes);
+
+      await env.loadRenderSourceBitmap({
+        sourceComposition: mixer(bigUrls.map((url, index) => imageLayer(`l${index}`, url))),
+      });
+
+      const closed = bigUrls.filter((url) => env.bitmaps.get(url)!.close.mock.calls.length > 0);
+      expect(closed).toEqual([bigUrls[0]]);
+    });
+
+    it("closes transient bitmaps of loaded layers when another layer fails", async () => {
+      const failing = "https://cdn.example.com/broken.png";
+      const env = await setup({ [failing]: 64 }, { failing: [failing] });
+
+      await expect(
+        env.loadRenderSourceBitmap({
+          sourceComposition: mixer([textLayer("text"), imageLayer("broken", failing)]),
+        }),
+      ).rejects.toThrow("network down");
+
+      expect(env.created).toHaveLength(1);
+      expect(env.created[0].close).toHaveBeenCalledTimes(1);
+    });
   });
 });

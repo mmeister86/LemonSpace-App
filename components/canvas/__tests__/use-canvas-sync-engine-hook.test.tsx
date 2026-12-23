@@ -18,6 +18,7 @@ vi.mock("@/convex/_generated/api", () => ({
   api: {
     nodes: {
       move: "nodes.move",
+      batchMove: "nodes.batchMove",
       resize: "nodes.resize",
       updateData: "nodes.updateData",
       create: "nodes.create",
@@ -336,5 +337,105 @@ describe("useCanvasSyncEngine hook wiring", () => {
     expect(
       latestEdgesRef.current.some((edge) => edge.id === "optimistic_edge_req-2"),
     ).toBe(false);
+  });
+  it("enqueues one batchMoveNodes op for several moves", async () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(<HookHarness canvasId={asCanvasId("canvas-1")} />);
+    });
+
+    const moves = [
+      { nodeId: asNodeId("node-a"), positionX: 1, positionY: 2 },
+      { nodeId: asNodeId("node-b"), positionX: 3, positionY: 4 },
+      { nodeId: asNodeId("node-c"), positionX: 5, positionY: 6 },
+    ];
+    await act(async () => {
+      await latestHookValueRef.current?.actions.batchMoveNodes({ moves });
+    });
+
+    expect(mocks.enqueueCanvasSyncOp).toHaveBeenCalledTimes(1);
+    expect(mocks.enqueueCanvasSyncOp).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "batchMoveNodes", payload: { moves } }),
+    );
+  });
+
+  it("falls back to moveNode for a single move", async () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(<HookHarness canvasId={asCanvasId("canvas-1")} />);
+    });
+
+    const move = { nodeId: asNodeId("node-a"), positionX: 1, positionY: 2 };
+    await act(async () => {
+      await latestHookValueRef.current?.actions.batchMoveNodes({ moves: [move] });
+    });
+
+    expect(mocks.enqueueCanvasSyncOp).toHaveBeenCalledTimes(1);
+    expect(mocks.enqueueCanvasSyncOp).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "moveNode", payload: move }),
+    );
+  });
+
+  it("does nothing for an empty move list", async () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(<HookHarness canvasId={asCanvasId("canvas-1")} />);
+    });
+
+    await act(async () => {
+      await latestHookValueRef.current?.actions.batchMoveNodes({ moves: [] });
+    });
+
+    expect(mocks.enqueueCanvasSyncOp).not.toHaveBeenCalled();
+  });
+
+  it("flushes a batchMoveNodes op through api.nodes.batchMove with all moves", async () => {
+    const moves = [
+      { nodeId: "node-a", positionX: 1, positionY: 2 },
+      { nodeId: "node-b", positionX: 3, positionY: 4 },
+    ];
+    const queuedOp = {
+      id: "op-batch",
+      canvasId: "canvas-1",
+      type: "batchMoveNodes",
+      payload: { moves },
+      enqueuedAt: Date.now(),
+      attemptCount: 0,
+      nextRetryAt: 0,
+      expiresAt: Date.now() + 60_000,
+    };
+    const typedList = mocks.listCanvasSyncOps as unknown as {
+      mockResolvedValueOnce: (value: unknown) => { mockResolvedValueOnce: (v: unknown) => void };
+    };
+    typedList.mockResolvedValueOnce([queuedOp]).mockResolvedValueOnce([]);
+
+    const batchMoveMutation = vi.fn(async () => undefined);
+    Object.assign(batchMoveMutation, {
+      withOptimisticUpdate: () => batchMoveMutation,
+    });
+    mocks.mutationMocks.set("nodes.batchMove", batchMoveMutation);
+    const moveMutation = vi.fn(async () => undefined);
+    Object.assign(moveMutation, { withOptimisticUpdate: () => moveMutation });
+    mocks.mutationMocks.set("nodes.move", moveMutation);
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(<HookHarness canvasId={asCanvasId("canvas-1")} />);
+    });
+    await act(async () => {
+      await latestHookValueRef.current?.actions.flushCanvasSyncQueue();
+    });
+
+    expect(batchMoveMutation).toHaveBeenCalledTimes(1);
+    expect(batchMoveMutation).toHaveBeenCalledWith({ moves });
+    expect(moveMutation).not.toHaveBeenCalled();
   });
 });

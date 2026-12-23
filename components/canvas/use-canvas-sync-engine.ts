@@ -105,6 +105,7 @@ export function useCanvasSyncEngine({
   deletingNodeIds,
 }: UseCanvasSyncEngineParams) {
   const moveNode = useMutation(api.nodes.move);
+  const batchMoveNodesRaw = useMutation(api.nodes.batchMove);
   const resizeNode = useMutation(api.nodes.resize);
   const updateNodeData = useMutation(api.nodes.updateData);
   const setNodeParent = useMutation(api.nodes.setParent);
@@ -188,9 +189,12 @@ export function useCanvasSyncEngine({
     async (args: {
       moves: { nodeId: Id<"nodes">; positionX: number; positionY: number }[];
     }) => {
-      for (const move of args.moves) {
-        await enqueueSyncMutation("moveNode", move);
+      if (args.moves.length === 0) return;
+      if (args.moves.length === 1) {
+        await enqueueSyncMutation("moveNode", args.moves[0]);
+        return;
       }
+      await enqueueSyncMutation("batchMoveNodes", { moves: args.moves });
     },
     [enqueueSyncMutation],
   );
@@ -1202,6 +1206,7 @@ export function useCanvasSyncEngine({
             batchRemoveNodes: (payload) => batchRemoveNodesRaw(payload),
             splitEdgeAtExistingNode: (payload) => splitEdgeAtExistingNodeRaw(payload),
             moveNode: (payload) => moveNode(payload),
+            batchMoveNodes: (payload) => batchMoveNodesRaw(payload),
             setNodeParent: (payload) => setNodeParent(payload),
             resizeNode: (payload) => resizeNode(payload),
             updateData: (payload) => updateNodeData(payload),
@@ -1298,6 +1303,7 @@ export function useCanvasSyncEngine({
       await refreshPendingSyncCount();
     }
   }, [
+    batchMoveNodesRaw,
     batchRemoveNodesRaw,
     canvasId,
     controller,

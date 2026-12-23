@@ -20,7 +20,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import BaseNodeWrapper from "./base-node-wrapper";
 import { useCanvasPlacement } from "@/components/canvas/canvas-placement-context";
-import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
+import { useCanvasSync, useCanvasSyncStatus } from "@/components/canvas/canvas-sync-context";
 import { useCanvasGraph } from "@/components/canvas/canvas-graph-context";
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
 import {
@@ -322,7 +322,8 @@ export default function PromptNode({
   const hasEnoughCredits =
     availableCredits !== null && availableCredits >= creditCost;
 
-  const { queueNodeDataUpdate, status } = useCanvasSync();
+  const { queueNodeDataUpdate } = useCanvasSync();
+  const status = useCanvasSyncStatus();
   const generateImage = useAction(api.ai.generateImage);
   const generateUploadUrl = useMutation(api.storage.generateUploadUrl);
   const { createNodeConnectedFromSource } = useCanvasPlacement();
@@ -573,8 +574,9 @@ export default function PromptNode({
               Prompt aus verbundenen Text-Nodes
             </p>
             <div className="mt-1 space-y-2">
-              {inputMeta.textInputs.map((input) => (
-                <div key={input.sourceNodeId}>
+              {inputMeta.textInputs.map((input, index) => (
+                // One text node can be connected more than once, so its id alone is not unique.
+                <div key={`${input.sourceNodeId}:${index}`}>
                   <p className="text-[10px] font-medium uppercase text-violet-700/80 dark:text-violet-300/80">
                     {input.label}
                   </p>

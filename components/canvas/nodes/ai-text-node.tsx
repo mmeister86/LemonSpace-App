@@ -22,7 +22,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useCanvasPlacement } from "@/components/canvas/canvas-placement-context";
 import { useCanvasGraph } from "@/components/canvas/canvas-graph-context";
-import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
+import { useCanvasSync, useCanvasSyncStatus } from "@/components/canvas/canvas-sync-context";
 import { useAuthQuery } from "@/hooks/use-auth-query";
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
 import {
@@ -238,7 +238,8 @@ export default function AiTextNode({ id, data, selected }: NodeProps<AiTextNodeT
   const { getNode } = useReactFlow();
   const { createNodeConnectedFromSource } = useCanvasPlacement();
   const graph = useCanvasGraph();
-  const { queueNodeDataUpdate, status } = useCanvasSync();
+  const { queueNodeDataUpdate } = useCanvasSync();
+  const status = useCanvasSyncStatus();
   const generateUploadUrl = useMutation(api.storage.generateUploadUrl);
   const balance = useAuthQuery(api.credits.getBalance);
   const subscription = useAuthQuery(api.credits.getSubscription);

@@ -12,7 +12,7 @@ import { NODE_DEFAULTS, NODE_HANDLE_MAP } from "@/lib/canvas-utils";
 
 describe("canvas agent config", () => {
   it("registers the agent node type", () => {
-    expect(nodeTypes.agent).toBeTypeOf("function");
+    expect(nodeTypes.agent).toBeDefined();
   });
 
   it("adds the Instagram agent palette template", () => {
@@ -66,8 +66,8 @@ describe("canvas agent config", () => {
   });
 
   it("registers uploaded video and asset-video node variants", () => {
-    expect(nodeTypes.video).toBeTypeOf("function");
-    expect(nodeTypes["asset-video"]).toBeTypeOf("function");
+    expect(nodeTypes.video).toBeDefined();
+    expect(nodeTypes["asset-video"]).toBeDefined();
     expect(CANVAS_NODE_TEMPLATES.find((template) => template.type === "video")?.label).toBe(
       "Video",
     );

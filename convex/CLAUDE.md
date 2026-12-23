@@ -92,13 +92,13 @@ Alle Node-Typen werden über Validators definiert: `phase1NodeTypeValidator`, `n
 
 **`creditBalances`** — Pro User: `balance`, `reserved`, `monthlyAllocation`. `available = balance - reserved` (computed, nicht gespeichert).
 
-**`creditTransactions`** — Jede Credit-Bewegung. Types: `subscription | topup | usage | reservation | refund`. Status: `committed | reserved | released | failed`. Optionale Felder: `provider` (`openrouter` | `freepik`), `videoMeta` (`model`, `durationSeconds`, `hasAudio`). `credits.listActivity` liefert den lokal cachebaren Rohdatensatz für `/dashboard/usage`; Filter, Sortierung und Pagination passieren dort clientseitig.
+**`creditTransactions`** — Jede Credit-Bewegung. Types: `subscription | topup | usage | reservation | refund`. Status: `committed | reserved | released | failed`. Optionale Felder: `provider` (`openrouter` | `freepik`), `videoMeta` (`model`, `durationSeconds`, `hasAudio`). `credits.listActivity` liefert den lokal cachebaren Rohdatensatz für `/dashboard/usage`; Filter, Sortierung und Pagination passieren dort clientseitig. Die Queries `credits.listActivity` (Datumsbereich), `credits.getUsageStats` und `dashboard.getSnapshot` (Monatsbeginn) begrenzen das Lesen per Index-Range auf `_creationTime` (`gte`/`lte` direkt nach den Equality-Feldern); die JS-Filter bleiben als Absicherung bestehen.
 
 **`subscriptions`** — Aktive Subscription. Tier: `free | starter | pro | max | business`. Feld `cancelAtPeriodEnd` markiert zum Periodenende gekündigte Subscriptions. Legacy-Felder `lemonSqueezySubscriptionId` und `lemonSqueezyCustomerId` existieren für Abwärtskompatibilität.
 
 **`dailyUsage`** — Täglicher Zähler pro User für Abuse-Prevention. Key: `userId + date (ISO)`.
 
-**`mediaItems`** — Persistierte Media-Library pro User. Felder: `ownerId`, `kind` (`image|video|asset`), `source` (`upload|ai-image|ai-video|freepik-asset|pexels-video`), `dedupeKey`, `title`, `filename`, `mimeType`, `storageId`, `previewStorageId`, `originalUrl`, `previewUrl`, `sourceUrl`, `providerAssetId`, `width`, `height`, `durationSeconds`, `metadata`, `firstSourceCanvasId`, `firstSourceNodeId`, `createdAt`, `updatedAt`, `lastUsedAt`. Index: `by_owner_updated`, `by_owner_kind_updated`, `by_owner_dedupe`.
+**`mediaItems`** — Persistierte Media-Library pro User. Felder: `ownerId`, `kind` (`image|video|asset`), `source` (`upload|ai-image|ai-video|freepik-asset|pexels-video`), `dedupeKey`, `title`, `filename`, `mimeType`, `storageId`, `previewStorageId`, `originalUrl`, `previewUrl`, `sourceUrl`, `providerAssetId`, `width`, `height`, `durationSeconds`, `metadata`, `firstSourceCanvasId`, `firstSourceNodeId`, `createdAt`, `updatedAt`, `lastUsedAt`. Index: `by_owner_updated`, `by_owner_kind_updated`, `by_owner_dedupe`, `by_owner_storage`, `by_owner_preview_storage` (Punkt-Lookups zur Ownership-Prüfung in `batchGetUrlsForUserMedia`).
 
 **`webhookIdempotencyEvents`** — Idempotenz-Layer für Webhook-Events. Felder: `provider` (`polar`), `scope` (`topup_paid|subscription_activated_cycle|subscription_revoked`), `idempotencyKey`, `userId`, `polarOrderId?`, `polarSubscriptionId?`, `createdAt`. Index: `by_provider_key`, `by_user`.
 
@@ -397,6 +397,10 @@ Performance-optimierte Query, die Nodes und Edges für einen Canvas in einem ein
 - Nutzt `requireAuth`
 - Delegiert an `loadCanvasGraph`
 - Loggt bei langsamer Ausführung (`PERFORMANCE_LOG_THRESHOLD_MS = 250`)
+
+**`restoreSnapshot` (mutation, public):**
+- Undo/Redo-Restore. Bereits geladene Canvas-Nodes/-Edges werden per Map aufgelöst (kein `ctx.db.get` pro Node); nur unbekannte Node-IDs laufen über `assertExistingNodeBelongsToCanvas`.
+- Patcht Nodes/Edges nur, wenn sich ein Feld gegenüber dem Snapshot unterscheidet (`data` via `isJsonDeepEqual` aus `lib/json-deep-equal.ts`); der Canvas-`updatedAt`-Patch bleibt immer.
 
 **Frontend-Integration:** Der Canvas nutzt diese Query über `canvas-graph-query-cache.ts` (Optimistic Store Helper).
 

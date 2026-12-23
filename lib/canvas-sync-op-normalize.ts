@@ -25,6 +25,7 @@ const CANVAS_SYNC_OP_TYPES = new Set<string>([
   "batchRemoveNodes",
   "splitEdgeAtExistingNode",
   "moveNode",
+  "batchMoveNodes",
   "setNodeParent",
   "resizeNode",
   "updateData",
@@ -226,6 +227,20 @@ function normalizeMoveNodePayload(
   };
 }
 
+function normalizeBatchMoveNodesPayload(
+  payload: Record<string, unknown>,
+): CanvasSyncOpPayloadByType["batchMoveNodes"] | null {
+  if (!Array.isArray(payload.moves)) return null;
+  const moves: CanvasSyncOpPayloadByType["batchMoveNodes"]["moves"] = [];
+  for (const entry of payload.moves) {
+    if (!isJsonRecord(entry)) return null;
+    const move = normalizeMoveNodePayload(entry);
+    if (!move) return null;
+    moves.push(move);
+  }
+  return { moves };
+}
+
 function normalizeSetNodeParentPayload(
   payload: Record<string, unknown>,
 ): CanvasSyncOpPayloadByType["setNodeParent"] | null {
@@ -291,6 +306,8 @@ function normalizePayload(
       return normalizeSplitEdgeAtExistingNodePayload(payload);
     case "moveNode":
       return normalizeMoveNodePayload(payload);
+    case "batchMoveNodes":
+      return normalizeBatchMoveNodesPayload(payload);
     case "setNodeParent":
       return normalizeSetNodeParentPayload(payload);
     case "resizeNode":

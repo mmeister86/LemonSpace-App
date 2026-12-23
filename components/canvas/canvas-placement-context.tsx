@@ -12,7 +12,7 @@ import {
   useMemo,
   type ReactNode,
 } from "react";
-import { useStore, type Edge as RFEdge } from "@xyflow/react";
+import { useStoreApi, type Edge as RFEdge } from "@xyflow/react";
 
 import type { Id } from "@/convex/_generated/dataModel";
 import { NODE_DEFAULTS, NODE_HANDLE_MAP } from "@/lib/canvas-utils";
@@ -192,7 +192,7 @@ export function CanvasPlacementProvider({
   onCreateNodeSettled,
   children,
 }: CanvasPlacementProviderProps) {
-  const edges = useStore((store) => store.edges);
+  const store = useStoreApi();
 
   const createNodeWithIntersection = useCallback(
     async ({
@@ -215,7 +215,7 @@ export function CanvasPlacementProvider({
       const effectiveHeight = height ?? defaults.height;
 
       const hitEdge = clientPosition
-        ? getIntersectedPersistedEdge(clientPosition, edges)
+        ? getIntersectedPersistedEdge(clientPosition, store.getState().edges)
         : undefined;
 
       const baseNodePayload = {
@@ -280,7 +280,7 @@ export function CanvasPlacementProvider({
       canvasId,
       createNode,
       createNodeWithEdgeSplit,
-      edges,
+      store,
       onCreateNodeSettled,
     ],
   );

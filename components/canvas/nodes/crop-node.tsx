@@ -14,7 +14,10 @@ import { useCanvasGraph } from "@/components/canvas/canvas-graph-context";
 import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
 import { useZoomAwarePreviewQuality } from "@/components/canvas/use-zoom-aware-preview-quality";
 import BaseNodeWrapper from "@/components/canvas/nodes/base-node-wrapper";
-import { useNodeLocalData } from "@/components/canvas/nodes/use-node-local-data";
+import {
+  NODE_SLIDER_SAVE_DELAY_MS,
+  useNodeLocalData,
+} from "@/components/canvas/nodes/use-node-local-data";
 import { usePipelinePreview } from "@/hooks/use-pipeline-preview";
 import {
   resolveRenderPreviewInputFromGraph,
@@ -238,11 +241,11 @@ export function CropNodeBody({
   );
   const previewAreaRef = useRef<HTMLDivElement | null>(null);
   const interactionRef = useRef<CropInteractionState | null>(null);
-  const { localData, updateLocalData } = useNodeLocalData<CropNodeData>({
+  const { localData, updateLocalData, flushPendingSave } = useNodeLocalData<CropNodeData>({
     nodeId: id,
     data,
     normalize: normalizeData,
-    saveDelayMs: 40,
+    saveDelayMs: NODE_SLIDER_SAVE_DELAY_MS,
     onSave: (next) =>
       queueNodeDataUpdate({
         nodeId: id as Id<"nodes">,
@@ -418,7 +421,9 @@ export function CropNodeBody({
     event.stopPropagation();
     event.currentTarget.releasePointerCapture?.(pointerId);
     interactionRef.current = null;
-  }, []);
+    // Save the finished drag now so it is the action undo reverts.
+    flushPendingSave();
+  }, [flushPendingSave]);
 
   return (
       <div className="space-y-3 p-3">

@@ -114,4 +114,31 @@ describe("image-pipeline.worker full render", () => {
       }),
     );
   });
+
+  it("a cancel posted right after a preview request prevents the render", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const workerScope = createWorkerScope();
+    vi.stubGlobal("self", workerScope);
+    await import("@/lib/image-pipeline/image-pipeline.worker");
+
+    const send = (data: unknown) =>
+      workerScope.onmessage?.({ data } as unknown as MessageEvent<WorkerMessage>);
+    send({
+      kind: "preview",
+      requestId: 7,
+      payload: { sourceUrl: "https://cdn.example.com/a.png", steps: [], previewWidth: 64 },
+    });
+    send({ kind: "cancel", requestId: 7 });
+
+    await vi.waitFor(() => {
+      expect(workerScope.postMessage).toHaveBeenCalledTimes(1);
+    });
+
+    expect(previewRendererMocks.renderPreview).not.toHaveBeenCalled();
+    expect(workerScope.postMessage).toHaveBeenCalledWith({
+      kind: "error",
+      requestId: 7,
+      payload: { name: "AbortError", message: "The operation was aborted." },
+    });
+  });
 });

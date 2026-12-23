@@ -44,8 +44,8 @@ vi.mock("@/convex/_generated/api", () => ({
 
 vi.mock("@/components/canvas/canvas-sync-context", () => ({
   useCanvasSync: () => ({
-    status: { isOffline: false, isSyncing: false, pendingCount: 0 },
   }),
+  useCanvasSyncStatus: () => ({ isOffline: false, isSyncing: false, pendingCount: 0 }),
 }));
 
 vi.mock("@/lib/toast", () => ({
@@ -99,7 +99,8 @@ vi.mock("@xyflow/react", () => ({
     getEdges: mocks.getEdges,
     getNode: mocks.getNode,
   }),
-  useViewport: () => ({ x: 0, y: 0, zoom: mocks.viewportZoom }),
+  useStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
+    selector({ transform: [0, 0, mocks.viewportZoom] }),
 }));
 
 import AiImageNode from "@/components/canvas/nodes/ai-image-node";

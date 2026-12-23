@@ -52,3 +52,29 @@ export async function validateBatchNodesForUserOrThrow<N extends BatchNodeRecord
 
   return { canvasId, nodes };
 }
+
+/**
+ * Variant for idempotent batch writes: node documents that no longer exist are
+ * skipped instead of failing the whole batch. Nodes that exist are still checked
+ * for a shared canvas and ownership. Returns `null` when every node is gone.
+ */
+export async function validateExistingBatchNodesForUserOrThrow<N extends BatchNodeRecord>(
+  args: ValidateBatchArgs<N>,
+): Promise<{ canvasId: Id<"canvases">; nodes: N[] } | null> {
+  if (args.nodeIds.length === 0) {
+    throw new Error("Batch must contain at least one node id");
+  }
+
+  const found = new Map<Id<"nodes">, N>();
+  for (const nodeId of args.nodeIds) {
+    const node = await args.getNodeById(nodeId);
+    if (node) found.set(nodeId, node);
+  }
+  if (found.size === 0) return null;
+
+  return await validateBatchNodesForUserOrThrow({
+    ...args,
+    nodeIds: [...found.keys()],
+    getNodeById: async (nodeId) => found.get(nodeId) ?? null,
+  });
+}

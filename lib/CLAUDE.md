@@ -43,6 +43,7 @@ Geteilte Hilfsfunktionen, Typ-Definitionen und Konfiguration. Keine React-Kompon
 | `redis.ts` | Redis-Client-Initialisierung |
 | `topup-calculator.ts` | Bonus-Staffel-Berechnung für Credit-Top-Ups |
 | `utils.ts` | `cn()` (clsx + tailwind-merge), allgemeine Utilities |
+| `json-deep-equal.ts` | `isJsonDeepEqual`: strukturelle Gleichheit für JSON-artige Werte (importfrei, auch aus Convex-Servercode nutzbar) |
 | `credits-activity.ts` | Credits-Aktivitäts-Analytics: Transaktions-Priorisierung, Activity-Series, Usage-Domain-Berechnung |
 | `dashboard-snapshot-cache.ts` | localStorage-Cache für Dashboard-Snapshots (12h TTL, versioniert) |
 | `credit-activity-cache.ts` | localStorage-Cache für `/dashboard/usage` Audit-Trail |

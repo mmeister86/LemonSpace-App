@@ -104,22 +104,27 @@ export function projectCanvasFavoritesVisibility({
   const favoriteCount = favoriteNodeIds.size;
   const hasFavorites = favoriteCount > 0;
 
-  const projectedNodes = nodes.map((node) => {
+  let nodesChanged = false;
+  let edgesChanged = false;
+
+  const mappedNodes = nodes.map((node) => {
     const shouldDim = favoritesOnly && !favoriteNodeIds.has(node.id);
     if (!shouldDim) {
       return node;
     }
 
     const nextStyle = buildDimmedNodeStyle(node.style);
-    return shallowEqualRecord(styleToRecord(node.style), styleToRecord(nextStyle))
-      ? node
-      : {
-          ...node,
-          style: nextStyle,
-        };
+    if (shallowEqualRecord(styleToRecord(node.style), styleToRecord(nextStyle))) {
+      return node;
+    }
+    nodesChanged = true;
+    return {
+      ...node,
+      style: nextStyle,
+    };
   });
 
-  const projectedEdges = edges.map((edge) => {
+  const mappedEdges = edges.map((edge) => {
     const isFavoriteEdge = favoriteNodeIds.has(edge.source) && favoriteNodeIds.has(edge.target);
     const shouldDim = favoritesOnly && (!hasFavorites || !isFavoriteEdge);
 
@@ -128,13 +133,20 @@ export function projectCanvasFavoritesVisibility({
     }
 
     const nextStyle = buildDimmedEdgeStyle(edge.style);
-    return shallowEqualRecord(styleToRecord(edge.style), styleToRecord(nextStyle))
-      ? edge
-      : {
-          ...edge,
-          style: nextStyle,
-        };
+    if (shallowEqualRecord(styleToRecord(edge.style), styleToRecord(nextStyle))) {
+      return edge;
+    }
+    edgesChanged = true;
+    return {
+      ...edge,
+      style: nextStyle,
+    };
   });
+
+  // Keep array identity when nothing was replaced so store consumers do not
+  // see a new `nodes`/`edges` array on every projection.
+  const projectedNodes = nodesChanged ? mappedNodes : (nodes as CanvasNode[]);
+  const projectedEdges = edgesChanged ? mappedEdges : (edges as CanvasEdge[]);
 
   return {
     nodes: projectedNodes,

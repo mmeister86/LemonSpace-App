@@ -14,14 +14,38 @@ import { computeVisibleMixerContentRect } from "@/lib/mixer-crop-layout";
 import { renderPipelineToCanvas } from "@/lib/image-pipeline/pipeline-canvas";
 
 export const SOURCE_BITMAP_CACHE_MAX_ENTRIES = 32;
+// A decoded bitmap counts width * height * 4 bytes. Entries still loading count as 0.
+export const SOURCE_BITMAP_CACHE_MAX_BYTES = 384 * 1024 * 1024;
 
 type CacheEntry = {
   promise: Promise<ImageBitmap>;
   bitmap?: ImageBitmap;
+  bytes?: number;
   released?: boolean;
 };
 
 const imageBitmapCache = new Map<string, CacheEntry>();
+
+// URLs held by in-flight compositions. A pinned entry is never evicted (and so never closed)
+// because the composition keeps drawing from its bitmap across awaits.
+const pinnedSourceUrls = new Map<string, number>();
+
+function pinSourceUrls(sourceUrls: readonly string[]): void {
+  for (const sourceUrl of sourceUrls) {
+    pinnedSourceUrls.set(sourceUrl, (pinnedSourceUrls.get(sourceUrl) ?? 0) + 1);
+  }
+}
+
+function unpinSourceUrls(sourceUrls: readonly string[]): void {
+  for (const sourceUrl of sourceUrls) {
+    const count = (pinnedSourceUrls.get(sourceUrl) ?? 0) - 1;
+    if (count > 0) {
+      pinnedSourceUrls.set(sourceUrl, count);
+    } else {
+      pinnedSourceUrls.delete(sourceUrl);
+    }
+  }
+}
 
 type LoadSourceBitmapOptions = {
   signal?: AbortSignal;
@@ -61,10 +85,26 @@ function touchCacheEntry(sourceUrl: string, entry: CacheEntry): void {
   imageBitmapCache.set(sourceUrl, entry);
 }
 
+function estimateBitmapBytes(bitmap: ImageBitmap): number {
+  const bytes = bitmap.width * bitmap.height * 4;
+  return Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
+}
+
+function getCachedBytes(): number {
+  let total = 0;
+  for (const entry of imageBitmapCache.values()) {
+    total += entry.bytes ?? 0;
+  }
+  return total;
+}
+
 function evictIfNeeded(excludeSourceUrl?: string): void {
-  while (imageBitmapCache.size > SOURCE_BITMAP_CACHE_MAX_ENTRIES) {
+  while (
+    imageBitmapCache.size > SOURCE_BITMAP_CACHE_MAX_ENTRIES ||
+    getCachedBytes() > SOURCE_BITMAP_CACHE_MAX_BYTES
+  ) {
     const oldestSourceUrl = [...imageBitmapCache.entries()].find(
-      ([key, entry]) => key !== excludeSourceUrl && entry.bitmap,
+      ([key, entry]) => key !== excludeSourceUrl && !pinnedSourceUrls.has(key) && entry.bitmap,
     )?.[0];
 
     if (!oldestSourceUrl) {
@@ -144,6 +184,7 @@ export function clearSourceBitmapCache(): void {
   for (const sourceUrl of [...imageBitmapCache.keys()]) {
     deleteCacheEntry(sourceUrl);
   }
+  pinnedSourceUrls.clear();
 }
 
 function getOrCreateSourceBitmapPromise(sourceUrl: string): Promise<ImageBitmap> {
@@ -171,6 +212,7 @@ function getOrCreateSourceBitmapPromise(sourceUrl: string): Promise<ImageBitmap>
     }
 
     entry.bitmap = bitmap;
+    entry.bytes = estimateBitmapBytes(bitmap);
     evictIfNeeded(sourceUrl);
     return bitmap;
   })();
@@ -558,32 +600,87 @@ function normalizeMixerCropEdges(source: RenderSourceComposition): {
   };
 }
 
+type MixerLayerBitmap = {
+  bitmap: ImageBitmap;
+  // True when this module created the bitmap just for this composition (text raster or
+  // pipeline output). False when it belongs to the URL cache and must not be closed.
+  transient: boolean;
+};
+
+function closeTransientBitmaps(layers: readonly MixerLayerBitmap[]): void {
+  for (const layer of layers) {
+    if (layer.transient) {
+      closeBitmap(layer.bitmap);
+    }
+  }
+}
+
+function getMixerLayerSourceUrl(
+  source: RenderSourceComposition["baseSource"] | RenderSourceComposition["overlaySource"],
+  legacyUrl: string | undefined,
+): string | undefined {
+  if (source?.kind === "text") {
+    return undefined;
+  }
+
+  return source?.kind === "image" ? source.url : legacyUrl;
+}
+
 async function loadMixerLayerBitmap(
   source: RenderSourceComposition["baseSource"] | RenderSourceComposition["overlaySource"],
   legacyUrl: string | undefined,
   signal?: AbortSignal,
-): Promise<ImageBitmap> {
+): Promise<MixerLayerBitmap> {
   if (source?.kind === "text") {
     throwIfAborted(signal);
-    return await createTextLayerBitmap(source);
+    return { bitmap: await createTextLayerBitmap(source), transient: true };
   }
 
-  const sourceUrl = source?.kind === "image" ? source.url : legacyUrl;
+  const sourceUrl = getMixerLayerSourceUrl(source, legacyUrl);
   if (!sourceUrl) {
     throw new Error("Mixer composition source is required.");
   }
 
   const bitmap = await loadSourceBitmap(sourceUrl, { signal });
   if (source?.kind !== "image" || !source.steps?.length) {
-    return bitmap;
+    return { bitmap, transient: false };
   }
 
-  return await createImageBitmap(renderPipelineToCanvas(bitmap, source.steps, signal));
+  return {
+    bitmap: await createImageBitmap(renderPipelineToCanvas(bitmap, source.steps, signal)),
+    transient: true,
+  };
+}
+
+// Settles every layer load; if any fails, closes the transient bitmaps of the ones that
+// succeeded (nobody else holds them) before rethrowing the first failure.
+async function loadAllMixerLayerBitmaps(
+  loaders: ReadonlyArray<Promise<MixerLayerBitmap>>,
+): Promise<MixerLayerBitmap[]> {
+  const settled = await Promise.allSettled(loaders);
+  const loaded: MixerLayerBitmap[] = [];
+  let failure: { reason: unknown } | undefined;
+
+  for (const result of settled) {
+    if (result.status === "fulfilled") {
+      loaded.push(result.value);
+    } else {
+      failure ??= { reason: result.reason };
+    }
+  }
+
+  if (failure) {
+    closeTransientBitmaps(loaded);
+    throw failure.reason;
+  }
+
+  return loaded;
 }
 
 type LoadedMixerLayer = {
   layer: NonNullable<RenderSourceComposition["layers"]>[number];
   bitmap: ImageBitmap;
+  transient: boolean;
 };
 
 function normalizeLayerStageSize(
@@ -633,15 +730,35 @@ async function loadMixerLayerCompositionBitmap(
     throw new Error("Mixer composition layer is required.");
   }
 
-  const loadedLayers: LoadedMixerLayer[] = await Promise.all(
-    layerInputs.map(async (layer) => ({
+  const pinnedUrls = layerInputs.flatMap((layer) => {
+    const sourceUrl = getMixerLayerSourceUrl(layer.source, undefined);
+    return sourceUrl ? [sourceUrl] : [];
+  });
+  pinSourceUrls(pinnedUrls);
+
+  let loadedLayers: LoadedMixerLayer[] = [];
+  try {
+    const layerBitmaps = await loadAllMixerLayerBitmaps(
+      layerInputs.map((layer) => loadMixerLayerBitmap(layer.source, undefined, signal)),
+    );
+    loadedLayers = layerInputs.map((layer, index) => ({
       layer,
-      bitmap: await loadMixerLayerBitmap(layer.source, undefined, signal),
-    })),
-  );
+      ...layerBitmaps[index]!,
+    }));
 
-  throwIfAborted(signal);
+    throwIfAborted(signal);
+    return await composeMixerLayers(sourceComposition, loadedLayers);
+  } finally {
+    closeTransientBitmaps(loadedLayers);
+    unpinSourceUrls(pinnedUrls);
+    evictIfNeeded();
+  }
+}
 
+async function composeMixerLayers(
+  sourceComposition: RenderSourceComposition,
+  loadedLayers: readonly LoadedMixerLayer[],
+): Promise<ImageBitmap> {
   const stage = normalizeLayerStageSize(sourceComposition, loadedLayers);
   const canvas = createWorkingCanvas(stage.width, stage.height);
   const context = getWorkingCanvasContext(canvas);
@@ -700,13 +817,37 @@ async function loadMixerCompositionBitmap(
     return await loadMixerLayerCompositionBitmap(sourceComposition, signal);
   }
 
-  const [baseBitmap, overlayBitmap] = await Promise.all([
-    loadMixerLayerBitmap(sourceComposition.baseSource, sourceComposition.baseUrl, signal),
-    loadMixerLayerBitmap(sourceComposition.overlaySource, sourceComposition.overlayUrl, signal),
-  ]);
+  const pinnedUrls = [
+    getMixerLayerSourceUrl(sourceComposition.baseSource, sourceComposition.baseUrl),
+    getMixerLayerSourceUrl(sourceComposition.overlaySource, sourceComposition.overlayUrl),
+  ].filter((sourceUrl): sourceUrl is string => Boolean(sourceUrl));
+  pinSourceUrls(pinnedUrls);
 
-  throwIfAborted(signal);
+  let layerBitmaps: MixerLayerBitmap[] = [];
+  try {
+    layerBitmaps = await loadAllMixerLayerBitmaps([
+      loadMixerLayerBitmap(sourceComposition.baseSource, sourceComposition.baseUrl, signal),
+      loadMixerLayerBitmap(sourceComposition.overlaySource, sourceComposition.overlayUrl, signal),
+    ]);
 
+    throwIfAborted(signal);
+    return await composeMixerBaseOverlay(
+      sourceComposition,
+      layerBitmaps[0]!.bitmap,
+      layerBitmaps[1]!.bitmap,
+    );
+  } finally {
+    closeTransientBitmaps(layerBitmaps);
+    unpinSourceUrls(pinnedUrls);
+    evictIfNeeded();
+  }
+}
+
+async function composeMixerBaseOverlay(
+  sourceComposition: RenderSourceComposition,
+  baseBitmap: ImageBitmap,
+  overlayBitmap: ImageBitmap,
+): Promise<ImageBitmap> {
   const canvas = createWorkingCanvas(baseBitmap.width, baseBitmap.height);
   const context = getWorkingCanvasContext(canvas);
 

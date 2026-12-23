@@ -28,7 +28,11 @@ import {
   rememberIdempotentNodeCreateResult,
   resolveNodeReferenceForWrite,
 } from "./nodes/idempotency";
-import { assertConnectionPolicyForTypes, getValidatedBatchNodesOrThrow } from "./nodes/validation";
+import {
+  assertConnectionPolicyForTypes,
+  getValidatedBatchNodesOrThrow,
+  getValidatedExistingBatchNodesOrNull,
+} from "./nodes/validation";
 import {
   estimateSerializedBytes,
   insertNodeForWrite,
@@ -866,14 +870,19 @@ export const batchMove = mutation({
     const user = await requireAuth(ctx);
     if (moves.length === 0) return;
 
+    // Nodes deleted elsewhere while the move was queued are skipped, so the
+    // remaining moves of the batch still apply.
     const nodeIds = moves.map((move) => move.nodeId);
-    await getValidatedBatchNodesOrThrow(
+    const validated = await getValidatedExistingBatchNodesOrNull(
       ctx,
       user.userId,
       nodeIds,
     );
+    if (!validated) return;
 
+    const existingIds = new Set<Id<"nodes">>(validated.nodes.map((node) => node._id));
     for (const { nodeId, positionX, positionY } of moves) {
+      if (!existingIds.has(nodeId)) continue;
       await ctx.db.patch(nodeId, { positionX, positionY });
     }
   },

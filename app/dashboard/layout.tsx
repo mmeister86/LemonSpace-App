@@ -4,10 +4,11 @@
  */
 
 import * as Sentry from "@sentry/nextjs";
+import { redirect } from "next/navigation";
 
 import { InitUser } from "@/components/init-user";
 import { AppProviders } from "@/components/providers";
-import { getAuthUser, getToken } from "@/lib/auth-server";
+import { getAuthUser, getToken, isAuthenticated } from "@/lib/auth-server";
 
 function isRecoverableAuthLookupError(error: unknown): boolean {
   const message = String(error);
@@ -19,6 +20,12 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // Redirect here, outside the segment's loading.tsx Suspense boundary, so signed-out
+  // hard loads still get a real redirect status instead of a streamed meta redirect.
+  if (!(await isAuthenticated())) {
+    redirect("/auth/sign-in");
+  }
+
   const initialToken = await getToken();
   let user: Awaited<ReturnType<typeof getAuthUser>> = null;
   try {

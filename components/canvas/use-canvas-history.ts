@@ -337,7 +337,7 @@ export function useCanvasHistory({
       }
       return appendBounded(currentPast, snapshot);
     });
-    setFuture([]);
+    setFuture((currentFuture) => (currentFuture.length === 0 ? currentFuture : []));
   }, [presentSnapshot]);
 
   const applySnapshot = useCallback(

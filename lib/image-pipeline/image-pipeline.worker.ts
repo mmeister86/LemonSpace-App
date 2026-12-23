@@ -120,6 +120,11 @@ async function handlePreviewRequest(requestId: number, payload: PreviewWorkerPay
 
   try {
     applyWorkerFeatureFlags(payload.featureFlags);
+    // Let a queued `cancel` message run before the heavy work starts.
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    if (controller.signal.aborted) {
+      throw new DOMException("The operation was aborted.", "AbortError");
+    }
     const result = await renderPreview({
       sourceUrl: payload.sourceUrl,
       sourceComposition: payload.sourceComposition,

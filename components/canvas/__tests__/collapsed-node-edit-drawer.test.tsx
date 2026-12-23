@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CanvasGraphProvider } from "@/components/canvas/canvas-graph-context";
 import type { Id } from "@/convex/_generated/dataModel";
+import { NODE_SLIDER_SAVE_DELAY_MS } from "@/components/canvas/nodes/use-node-local-data";
 import { CanvasSyncProvider } from "@/components/canvas/canvas-sync-context";
 
 const mocks = vi.hoisted(() => ({
@@ -22,6 +23,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@xyflow/react", () => ({
+  useStoreApi: () => ({ getState: () => ({ nodeLookup: { has: () => true } }) }),
   Position: { Left: "left", Right: "right" },
   useOnSelectionChange: ({ onChange }: { onChange: (selection: { nodes: RFNode[] }) => void }) => {
     const selectionRevision = mocks.selectionRevision;
@@ -36,9 +38,13 @@ vi.mock("@xyflow/react", () => ({
     setNodes: mocks.setNodes,
     deleteElements: mocks.deleteElements,
   }),
-  useStore: (selector: (store: { nodes: RFNode[]; edges: RFEdge[] }) => unknown) =>
-    selector({ nodes: mocks.allNodes, edges: mocks.edges }),
-  useViewport: () => ({ x: 0, y: 0, zoom: 1 }),
+  useStore: (
+    selector: (store: {
+      nodes: RFNode[];
+      edges: RFEdge[];
+      transform: [number, number, number];
+    }) => unknown,
+  ) => selector({ nodes: mocks.allNodes, edges: mocks.edges, transform: [0, 0, 1] }),
   getConnectedEdges: () => [],
 }));
 
@@ -171,11 +177,11 @@ function TestApp() {
   return (
     <CanvasGraphProvider nodes={mocks.allNodes as never} edges={mocks.edges as never}>
       <CanvasSyncProvider
-        value={{
+        actions={{
           queueNodeDataUpdate: mocks.queueNodeDataUpdate,
           queueNodeResize: mocks.queueNodeResize,
-          status: { pendingCount: 0, isSyncing: false, isOffline: false },
         }}
+        status={{ pendingCount: 0, isSyncing: false, isOffline: false }}
       >
         <CollapsedNodeEditDrawer />
       </CanvasSyncProvider>
@@ -542,7 +548,7 @@ describe("CollapsedNodeEditDrawer", () => {
       dispatchPointerEvent("pointerdown", 10, 10);
       dispatchPointerEvent("pointermove", 30, 20);
       dispatchPointerEvent("pointerup", 30, 20);
-      await new Promise((resolve) => window.setTimeout(resolve, 60));
+      await new Promise((resolve) => window.setTimeout(resolve, NODE_SLIDER_SAVE_DELAY_MS + 60));
     });
 
     expect(mocks.queueNodeDataUpdate).toHaveBeenCalledWith({

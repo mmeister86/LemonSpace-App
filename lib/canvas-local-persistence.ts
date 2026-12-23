@@ -245,7 +245,45 @@ export function dropCanvasOpsByNodeIds(
 ): string[] {
   if (nodeIds.length === 0) return [];
   const nodeIdSet = new Set(nodeIds);
-  return dropCanvasOpsByPredicate(canvasId, (op) => opTouchesNodeId(op, nodeIdSet));
+  const payload = readOpsPayload(canvasId);
+  const idsToDrop: string[] = [];
+  let changed = false;
+  const nextOps: CanvasPendingOp[] = [];
+  for (const op of payload.ops) {
+    // batchMoveNodes: prune only the deleted nodes' moves, keep the rest.
+    if (
+      op.type === "batchMoveNodes" &&
+      isJsonRecord(op.payload) &&
+      Array.isArray(op.payload.moves)
+    ) {
+      const moves = op.payload.moves;
+      const remaining = moves.filter(
+        (move) =>
+          !(isJsonRecord(move) && typeof move.nodeId === "string" && nodeIdSet.has(move.nodeId)),
+      );
+      if (remaining.length === moves.length) {
+        nextOps.push(op);
+      } else if (remaining.length === 0) {
+        idsToDrop.push(op.id);
+        changed = true;
+      } else {
+        nextOps.push({ ...op, payload: { ...op.payload, moves: remaining } });
+        changed = true;
+      }
+      continue;
+    }
+    if (opTouchesNodeId(op, nodeIdSet)) {
+      idsToDrop.push(op.id);
+      changed = true;
+    } else {
+      nextOps.push(op);
+    }
+  }
+  if (!changed) return [];
+  payload.ops = nextOps;
+  payload.updatedAt = Date.now();
+  writePayload(opsKey(canvasId), payload);
+  return idsToDrop;
 }
 
 export function dropCanvasOpsByClientRequestIds(

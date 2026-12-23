@@ -17,7 +17,7 @@ import { DEFAULT_MODEL_ID, getModel } from "@/lib/ai-models";
 import { classifyError, type ErrorType } from "@/lib/ai-errors";
 import { DEFAULT_ASPECT_RATIO } from "@/lib/image-formats";
 import { toast } from "@/lib/toast";
-import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
+import { useCanvasSyncStatus } from "@/components/canvas/canvas-sync-context";
 import {
   Loader2,
   AlertCircle,
@@ -266,7 +266,7 @@ export default function AiImageNode({
   const t = useTranslations('toasts');
   const nodeData = data as AiImageNodeData;
   const { getEdges, getNode } = useReactFlow();
-  const { status: syncStatus } = useCanvasSync();
+  const syncStatus = useCanvasSyncStatus();
   const router = useRouter();
 
   const [isGenerating, setIsGenerating] = useState(false);

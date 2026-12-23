@@ -74,7 +74,9 @@ page-client.tsx
 | `credit-overview.tsx` | `dashboardSnapshot.balance`, `dashboardSnapshot.subscription`, `dashboardSnapshot.usageStats` |
 | `credits-activity-chart.tsx` | `dashboardSnapshot.balance`, `dashboardSnapshot.recentTransactions` |
 | `recent-transactions.tsx` | `dashboardSnapshot.recentTransactions` (Dashboard zeigt nur 5 Einträge) |
-| `canvas-card.tsx` | `dashboardSnapshot.canvases` |
+| `canvas-card.tsx` | `dashboardSnapshot.canvases` (prefetcht `/canvas/<id>` einmalig bei Pointer-Enter/Focus) |
+
+> `CreditsActivityChart` wird in `dashboard-page-sections.tsx` per `next/dynamic` (`ssr: false`) geladen, damit Recharts nicht im initialen Bundle liegt.
 
 > Alle Daten kommen aus dem gebündelten Snapshot (`useDashboardSnapshot`). Keine separaten Queries mehr.
 

@@ -137,6 +137,15 @@ describe("normalizeCanvasSyncOp", () => {
       payload: { nodeId: asNodeId("node-move"), positionX: 15, positionY: 25 },
     },
     {
+      type: "batchMoveNodes",
+      payload: {
+        moves: [
+          { nodeId: asNodeId("node-a"), positionX: 1, positionY: 2 },
+          { nodeId: asNodeId("node-b"), positionX: 3, positionY: 4 },
+        ],
+      },
+    },
+    {
       type: "setNodeParent",
       payload: {
         nodeId: asNodeId("node-child"),
@@ -199,6 +208,22 @@ describe("normalizeCanvasSyncOp", () => {
         ...base,
         type: "createEdge",
         payload: { canvasId: "canvas-1", sourceNodeId: "source-1" },
+      }),
+    ).toBeNull();
+
+    expect(
+      normalizeCanvasSyncOp({
+        ...base,
+        type: "batchMoveNodes",
+        payload: { moves: [{ nodeId: "node-a", positionX: 1 }] },
+      }),
+    ).toBeNull();
+
+    expect(
+      normalizeCanvasSyncOp({
+        ...base,
+        type: "batchMoveNodes",
+        payload: { moves: "node-a" },
       }),
     ).toBeNull();
   });

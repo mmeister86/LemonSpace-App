@@ -18,7 +18,7 @@ import { useMutation } from "convex/react";
 import { Film, Upload } from "lucide-react";
 
 import CanvasHandle from "@/components/canvas/canvas-handle";
-import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
+import { useCanvasSync, useCanvasSyncStatus } from "@/components/canvas/canvas-sync-context";
 import { getVideoMetadata } from "@/components/canvas/canvas-media-utils";
 import {
   MediaLibraryDialog,
@@ -76,7 +76,8 @@ export default function VideoNode({
 }: NodeProps<UploadedVideoNode>) {
   const generateUploadUrl = useMutation(api.storage.generateUploadUrl);
   const registerUploadedVideoMedia = useMutation(api.storage.registerUploadedVideoMedia);
-  const { queueNodeDataUpdate, queueNodeResize, status } = useCanvasSync();
+  const { queueNodeDataUpdate, queueNodeResize } = useCanvasSync();
+  const status = useCanvasSyncStatus();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const hasAutoSizedRef = useRef(false);
   const [uploadPhase, setUploadPhase] = useState<"idle" | "uploading" | "syncing">("idle");

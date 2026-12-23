@@ -44,7 +44,8 @@ app/(app)/canvas/[canvasId]/page.tsx
 | `canvas-favorites-visibility.ts` | Node-Favoriten-Sichtbarkeit und Persistierung |
 | `canvas-flow-reconciliation-helpers.ts` | Helper für Flow-Reconciliation (Server-State vs. Client-State) |
 | `canvas-graph-context.tsx` | React Context für Canvas-Graph-Zugang (Nodes, Edges) |
-| `canvas-sync-context.tsx` | React Context für Canvas-Sync-Engine (Queue, Retry, Online-Status) |
+| `canvas-graph-projection.ts` | Reine Helfer: projizieren RF-Nodes/Edges stabil (Identität bleibt bei Drag/Selection erhalten) für den Graph-Context |
+| `canvas-sync-context.tsx` | Zwei React Contexts für die Canvas-Sync-Engine: Aktionen (`useCanvasSync`, stabile Identität) und Status (`useCanvasSyncStatus`: pendingCount, isSyncing, isOffline) |
 | `use-canvas-connections.ts` | Hook für Canvas-Connection-Management (Validierung, Creation) |
 | `use-canvas-drop.ts` | Hook für Drag-and-Drop auf den Canvas (Node-Erstellung bei Drop) |
 | `use-canvas-edge-insertions.ts` | Hook für automatische Edge-Insertions bei Node-Erstellung |
@@ -255,7 +256,7 @@ Im **Light Mode** wird der eigentliche Edge-`stroke` ebenfalls aus dieser Akzent
 
 - Key-Schema: `lemonspace.canvas:snapshot:v1:<canvasId>` und `lemonspace.canvas:ops:v1:<canvasId>`
 - Snapshot = letzter bekannter State (Nodes + Edges) für schnellen initialen Render
-- Ops-Queue ist aktiv für: `createNode*` (inkl. `createNodeWithEdgeSplit`), `createEdge`, `splitEdgeAtExistingNode`, `moveNode`, `resizeNode`, `updateData`, `removeEdge`, `batchRemoveNodes`.
+- Ops-Queue ist aktiv für: `createNode*` (inkl. `createNodeWithEdgeSplit`), `createEdge`, `splitEdgeAtExistingNode`, `moveNode`, `batchMoveNodes` (Multi-Node-Moves als eine Mutation `nodes.batchMove`; 1 Move bleibt `moveNode`), `resizeNode`, `updateData`, `removeEdge`, `batchRemoveNodes`.
 - Reconnect synchronisiert als `createEdge + removeEdge` (statt rein lokalem UI-Umbiegen).
 - ID-Handover `optimistic_* → realId` remappt Folge-Operationen in Queue + localStorage-Mirror, damit Verbindungen während/ nach Replay stabil bleiben.
 - Unsupported offline (weiterhin online-only): Datei-Upload/Storage-Mutations, AI-Generierung.
@@ -305,7 +306,7 @@ Edge-Rendering liegt im Unterverzeichnis `edges/`.
 | `crop-node.tsx` | Crop/Resize-Node mit interaktivem Crop-Overlay und Aspect-Ratio-Lock |
 | `video-node.tsx` | Video-Node für Videodateien auf dem Canvas |
 | `asset-node.tsx` | Asset-Node für Stock-Assets |
-| `use-node-local-data.ts` | Hook für lokale Node-Data mit Optimistic-Updates |
+| `use-node-local-data.ts` | Hook für lokale Node-Data mit Optimistic-Updates; speichert debounced (`NODE_SLIDER_SAVE_DELAY_MS = 250`) und flusht eine ausstehende Speicherung beim Unmount, solange der Node noch im React-Flow-Store liegt (gelöschte Nodes: verworfen) |
 | `prompt-node.tsx` | KI-Bild-Steuer-Node mit Modell-Selector und Generate-Button |
 | `ai-image-node.tsx` | KI-Bild-Output-Node mit Bildvorschau, Metadaten, Retry |
 | `video-prompt-node.tsx` | KI-Video-Steuer-Node mit Modell-/Dauer-Selector, Credit-Anzeige, Generate-Button |

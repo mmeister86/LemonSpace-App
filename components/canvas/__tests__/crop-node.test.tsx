@@ -13,8 +13,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@xyflow/react", () => ({
+  useStoreApi: () => ({ getState: () => ({ nodeLookup: { has: () => true } }) }),
   Position: { Left: "left", Right: "right" },
-  useViewport: () => ({ x: 0, y: 0, zoom: 1 }),
+  useStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
+    selector({ transform: [0, 0, 1] }),
 }));
 
 vi.mock("next-intl", () => ({
@@ -24,8 +26,8 @@ vi.mock("next-intl", () => ({
 vi.mock("@/components/canvas/canvas-sync-context", () => ({
   useCanvasSync: () => ({
     queueNodeDataUpdate: mocks.queueNodeDataUpdate,
-    status: { isOffline: false },
   }),
+  useCanvasSyncStatus: () => ({ isOffline: false }),
 }));
 
 vi.mock("@/hooks/use-pipeline-preview", () => ({

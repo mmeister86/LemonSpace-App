@@ -2,6 +2,7 @@
 
 import React, { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { ReactFlowProvider, useStoreApi } from "@xyflow/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -10,7 +11,10 @@ import {
   useCanvasGraph,
   useCanvasGraphPreviewOverrides,
 } from "@/components/canvas/canvas-graph-context";
-import { useNodeLocalData } from "@/components/canvas/nodes/use-node-local-data";
+import {
+  NODE_SLIDER_SAVE_DELAY_MS,
+  useNodeLocalData,
+} from "@/components/canvas/nodes/use-node-local-data";
 import { readNodeFavorite } from "@/lib/canvas-node-favorite";
 
 type AdjustmentData = {
@@ -30,6 +34,7 @@ const latestHookRef: {
         applyLocalData: (next: AdjustmentData) => void;
         updateLocalData: (updater: (current: AdjustmentData) => AdjustmentData) => void;
         localData: AdjustmentData;
+        flushPendingSave: () => void;
       }
     | null;
 } = { current: null };
@@ -45,11 +50,11 @@ const canvasGraphSetOverrideRef: {
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function HookHarness({ nodeId, data, onSave }: HookHarnessProps) {
-  const { localData, applyLocalData, updateLocalData } = useNodeLocalData<AdjustmentData>({
+  const { localData, applyLocalData, updateLocalData, flushPendingSave } = useNodeLocalData<AdjustmentData>({
     nodeId,
     data,
     normalize: (value) => ({ ...(value as AdjustmentData) }),
-    saveDelayMs: 1000,
+    saveDelayMs: NODE_SLIDER_SAVE_DELAY_MS,
     onSave,
     debugLabel: "curves",
   });
@@ -59,12 +64,13 @@ function HookHarness({ nodeId, data, onSave }: HookHarnessProps) {
       applyLocalData,
       updateLocalData,
       localData,
+      flushPendingSave,
     };
 
     return () => {
       latestHookRef.current = null;
     };
-  }, [applyLocalData, localData, updateLocalData]);
+  }, [applyLocalData, flushPendingSave, localData, updateLocalData]);
 
   return null;
 }
@@ -85,22 +91,43 @@ function GraphProbe() {
   return null;
 }
 
+const flowStoreRef: { current: ReturnType<typeof useStoreApi> | null } = { current: null };
+
+function StoreProbe() {
+  const store = useStoreApi();
+  useEffect(() => {
+    flowStoreRef.current = store;
+    return () => {
+      flowStoreRef.current = null;
+    };
+  }, [store]);
+  return null;
+}
+
 function TestApp({
   nodeId,
   data,
   mounted,
   onSave,
+  inStore = true,
 }: {
   nodeId: string;
   data: AdjustmentData;
   mounted: boolean;
   onSave: (value: AdjustmentData) => Promise<void> | void;
+  /** Whether the React Flow store lists the node (false simulates a deleted node). */
+  inStore?: boolean;
 }) {
   return (
-    <CanvasGraphProvider nodes={[{ id: nodeId, type: "curves", data }]} edges={[]}>
-      {mounted ? <HookHarness nodeId={nodeId} data={data} onSave={onSave} /> : null}
-      <GraphProbe />
-    </CanvasGraphProvider>
+    <ReactFlowProvider
+      initialNodes={inStore ? [{ id: nodeId, position: { x: 0, y: 0 }, data: {} }] : []}
+    >
+      <CanvasGraphProvider nodes={[{ id: nodeId, type: "curves", data }]} edges={[]}>
+        {mounted ? <HookHarness nodeId={nodeId} data={data} onSave={onSave} /> : null}
+        <GraphProbe />
+        <StoreProbe />
+      </CanvasGraphProvider>
+    </ReactFlowProvider>
   );
 }
 
@@ -286,7 +313,7 @@ describe("useNodeLocalData preview overrides", () => {
     expect(latestOverridesRef.current).toEqual(new Map());
   });
 
-  it("cancels a pending debounced save when the node unmounts", async () => {
+  it("saves once with the latest data when unmounted with a pending change", async () => {
     vi.useFakeTimers();
     const onSave = vi.fn(async () => undefined);
 
@@ -306,10 +333,10 @@ describe("useNodeLocalData preview overrides", () => {
     });
 
     await act(async () => {
-      latestHookRef.current?.applyLocalData({
-        exposure: 0.8,
-        label: "persisted",
-      });
+      latestHookRef.current?.applyLocalData({ exposure: 0.5, label: "persisted" });
+    });
+    await act(async () => {
+      latestHookRef.current?.applyLocalData({ exposure: 0.8, label: "persisted" });
     });
 
     expect(onSave).not.toHaveBeenCalled();
@@ -325,8 +352,305 @@ describe("useNodeLocalData preview overrides", () => {
       );
     });
 
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({ exposure: 0.8, label: "persisted" });
+    expect(latestOverridesRef.current).toEqual(new Map());
+
+    await act(async () => {
+      vi.advanceTimersByTime(NODE_SLIDER_SAVE_DELAY_MS * 4);
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    vi.useRealTimers();
+  });
+
+  it("does not save on unmount when the node was removed from the store", async () => {
+    vi.useFakeTimers();
+    const onSave = vi.fn(async () => undefined);
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    await act(async () => {
+      root?.render(
+        <TestApp
+          nodeId="node-1"
+          data={{ exposure: 0.2, label: "persisted" }}
+          mounted
+          onSave={onSave}
+          inStore={false}
+        />,
+      );
+    });
+
+    await act(async () => {
+      latestHookRef.current?.applyLocalData({ exposure: 0.8, label: "persisted" });
+    });
+
+    await act(async () => {
+      root?.render(
+        <TestApp
+          nodeId="node-1"
+          data={{ exposure: 0.2, label: "persisted" }}
+          mounted={false}
+          onSave={onSave}
+          inStore={false}
+        />,
+      );
+    });
+
     expect(onSave).not.toHaveBeenCalled();
     expect(latestOverridesRef.current).toEqual(new Map());
+
+    await act(async () => {
+      vi.advanceTimersByTime(NODE_SLIDER_SAVE_DELAY_MS * 4);
+    });
+    expect(onSave).not.toHaveBeenCalled();
+
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["removed from the store before unmount", true, 0],
+    ["still in the store at unmount", false, 1],
+  ])("pending change, node %s", async (_name, removeFromStore, expectedSaves) => {
+    vi.useFakeTimers();
+    const onSave = vi.fn(async () => undefined);
+    const data = { exposure: 0.2, label: "persisted" };
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    await act(async () => {
+      root?.render(<TestApp nodeId="node-1" data={data} mounted onSave={onSave} />);
+    });
+    expect(flowStoreRef.current?.getState().nodeLookup.has("node-1")).toBe(true);
+
+    await act(async () => {
+      latestHookRef.current?.applyLocalData({ exposure: 0.8, label: "persisted" });
+    });
+
+    if (removeFromStore) {
+      // Real deletion order: the node leaves the store, then the component unmounts.
+      flowStoreRef.current?.getState().nodeLookup.delete("node-1");
+    }
+
+    await act(async () => {
+      root?.render(<TestApp nodeId="node-1" data={data} mounted={false} onSave={onSave} />);
+    });
+
+    expect(onSave).toHaveBeenCalledTimes(expectedSaves);
+    if (expectedSaves > 0) {
+      expect(onSave).toHaveBeenCalledWith({ exposure: 0.8, label: "persisted" });
+    }
+
+    await act(async () => {
+      vi.advanceTimersByTime(NODE_SLIDER_SAVE_DELAY_MS * 4);
+    });
+    expect(onSave).toHaveBeenCalledTimes(expectedSaves);
+
+    vi.useRealTimers();
+  });
+
+  it("applies save results while mounted inside StrictMode", async () => {
+    vi.useFakeTimers();
+    const onSave = vi.fn(async () => {
+      throw new Error("save failed");
+    });
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    await act(async () => {
+      root?.render(
+        <React.StrictMode>
+          <TestApp
+            nodeId="node-1"
+            data={{ exposure: 0.2, label: "persisted" }}
+            mounted
+            onSave={onSave}
+          />
+        </React.StrictMode>,
+      );
+    });
+
+    await act(async () => {
+      latestHookRef.current?.applyLocalData({ exposure: 0.8, label: "persisted" });
+    });
+    expect(latestHookRef.current?.localData).toEqual({ exposure: 0.8, label: "persisted" });
+
+    await act(async () => {
+      vi.advanceTimersByTime(NODE_SLIDER_SAVE_DELAY_MS);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // The rejected save is only rolled back when the save handlers still see
+    // the hook as mounted after StrictMode's simulated unmount/remount.
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(latestHookRef.current?.localData).toEqual({ exposure: 0.2, label: "persisted" });
+
+    vi.useRealTimers();
+  });
+
+  it("does not save on unmount when nothing is pending", async () => {
+    vi.useFakeTimers();
+    const onSave = vi.fn(async () => undefined);
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    await act(async () => {
+      root?.render(
+        <TestApp
+          nodeId="node-1"
+          data={{ exposure: 0.2, label: "persisted" }}
+          mounted
+          onSave={onSave}
+        />,
+      );
+    });
+
+    await act(async () => {
+      root?.render(
+        <TestApp
+          nodeId="node-1"
+          data={{ exposure: 0.2, label: "persisted" }}
+          mounted={false}
+          onSave={onSave}
+        />,
+      );
+    });
+
+    expect(onSave).not.toHaveBeenCalled();
+
+    vi.useRealTimers();
+  });
+
+  it("does not save again on unmount after the debounced save already ran", async () => {
+    vi.useFakeTimers();
+    const onSave = vi.fn(async () => undefined);
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    await act(async () => {
+      root?.render(
+        <TestApp
+          nodeId="node-1"
+          data={{ exposure: 0.2, label: "persisted" }}
+          mounted
+          onSave={onSave}
+        />,
+      );
+    });
+
+    await act(async () => {
+      latestHookRef.current?.applyLocalData({ exposure: 0.8, label: "persisted" });
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(NODE_SLIDER_SAVE_DELAY_MS);
+      await Promise.resolve();
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      root?.render(
+        <TestApp
+          nodeId="node-1"
+          data={{ exposure: 0.2, label: "persisted" }}
+          mounted={false}
+          onSave={onSave}
+        />,
+      );
+    });
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    vi.useRealTimers();
+  });
+
+  it("coalesces rapid changes into one save after the delay", async () => {
+    vi.useFakeTimers();
+    const onSave = vi.fn(async () => undefined);
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    await act(async () => {
+      root?.render(
+        <TestApp
+          nodeId="node-1"
+          data={{ exposure: 0.2, label: "persisted" }}
+          mounted
+          onSave={onSave}
+        />,
+      );
+    });
+
+    for (const exposure of [0.3, 0.4, 0.5, 0.6]) {
+      await act(async () => {
+        latestHookRef.current?.applyLocalData({ exposure, label: "persisted" });
+        vi.advanceTimersByTime(NODE_SLIDER_SAVE_DELAY_MS - 50);
+      });
+    }
+
+    expect(onSave).not.toHaveBeenCalled();
+
+    await act(async () => {
+      vi.advanceTimersByTime(NODE_SLIDER_SAVE_DELAY_MS);
+      await Promise.resolve();
+    });
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({ exposure: 0.6, label: "persisted" });
+
+    vi.useRealTimers();
+  });
+
+  it("saves at once when the pending save is flushed, and not again after the delay", async () => {
+    vi.useFakeTimers();
+    const onSave = vi.fn(async () => undefined);
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    await act(async () => {
+      root?.render(
+        <TestApp
+          nodeId="node-1"
+          data={{ exposure: 0.2, label: "persisted" }}
+          mounted
+          onSave={onSave}
+        />,
+      );
+    });
+
+    await act(async () => {
+      latestHookRef.current?.applyLocalData({ exposure: 0.7, label: "persisted" });
+    });
+    expect(onSave).not.toHaveBeenCalled();
+
+    await act(async () => {
+      latestHookRef.current?.flushPendingSave();
+      await Promise.resolve();
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({ exposure: 0.7, label: "persisted" });
+
+    await act(async () => {
+      latestHookRef.current?.flushPendingSave();
+      vi.advanceTimersByTime(NODE_SLIDER_SAVE_DELAY_MS * 2);
+      await Promise.resolve();
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
 
     vi.useRealTimers();
   });
@@ -364,7 +688,7 @@ describe("useNodeLocalData preview overrides", () => {
     );
 
     await act(async () => {
-      vi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(NODE_SLIDER_SAVE_DELAY_MS);
       await Promise.resolve();
     });
 
@@ -418,7 +742,7 @@ describe("useNodeLocalData preview overrides", () => {
     });
 
     await act(async () => {
-      vi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(NODE_SLIDER_SAVE_DELAY_MS);
       await Promise.resolve();
     });
 
@@ -480,7 +804,7 @@ describe("useNodeLocalData preview overrides", () => {
     });
 
     await act(async () => {
-      vi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(NODE_SLIDER_SAVE_DELAY_MS);
       await Promise.resolve();
     });
 
@@ -536,7 +860,7 @@ describe("useNodeLocalData preview overrides", () => {
     });
 
     await act(async () => {
-      vi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(NODE_SLIDER_SAVE_DELAY_MS);
       await Promise.resolve();
     });
 
@@ -619,8 +943,8 @@ describe("favorite retention in strict local node flows", () => {
       useCanvasSync: () => ({
         queueNodeDataUpdate,
         queueNodeResize: vi.fn(async () => undefined),
-        status: { isOffline: false },
       }),
+      useCanvasSyncStatus: () => ({ isOffline: false }),
     }));
 
     vi.doMock("@/components/canvas/canvas-graph-context", () => ({
@@ -678,6 +1002,7 @@ describe("favorite retention in strict local node flows", () => {
     }));
 
     vi.doMock("@/components/canvas/nodes/use-node-local-data", () => ({
+      NODE_SLIDER_SAVE_DELAY_MS: 250,
       useNodeLocalData: (config: LocalDataConfig) => {
         capturedConfig = config;
         return {
@@ -700,7 +1025,8 @@ describe("favorite retention in strict local node flows", () => {
       Handle: () => null,
       Position: { Left: "left", Right: "right" },
       useConnection: () => ({ inProgress: false }),
-      useViewport: () => ({ x: 0, y: 0, zoom: 1 }),
+      useStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
+        selector({ transform: [0, 0, 1] }),
     }));
 
     const importedModule = (await import(modulePath)) as {

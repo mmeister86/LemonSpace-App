@@ -33,16 +33,20 @@ vi.mock("next-intl", () => ({
 vi.mock("@xyflow/react", () => ({
   Position: { Left: "left", Right: "right" },
   useReactFlow: () => ({ getNode: mocks.getNode }),
-  useStore: <T,>(selector: (store: { edges: unknown[]; nodes: unknown[] }) => T) =>
-    selector({ edges: [], nodes: [] }),
-  useViewport: () => ({ x: 0, y: 0, zoom: mocks.viewportZoom }),
+  useStore: <T,>(
+    selector: (store: {
+      edges: unknown[];
+      nodes: unknown[];
+      transform: [number, number, number];
+    }) => T,
+  ) => selector({ edges: [], nodes: [], transform: [0, 0, mocks.viewportZoom] }),
 }));
 
 vi.mock("@/components/canvas/canvas-sync-context", () => ({
   useCanvasSync: () => ({
     queueNodeDataUpdate: mocks.queueNodeDataUpdate,
-    status: { isOffline: false },
   }),
+  useCanvasSyncStatus: () => ({ isOffline: false }),
 }));
 
 vi.mock("@/components/canvas/canvas-placement-context", () => ({

@@ -27,7 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { computeMediaNodeSize } from "@/lib/canvas-utils";
 import { preserveNodeFavorite } from "@/lib/canvas-node-favorite";
 import { buildFreepikAssetDedupeKey } from "@/lib/media-archive";
-import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
+import { useCanvasSync, useCanvasSyncStatus } from "@/components/canvas/canvas-sync-context";
 import { toast } from "@/lib/toast";
 
 type AssetType = "photo" | "vector" | "icon";
@@ -100,7 +100,8 @@ export function AssetBrowserPanel({
   const searchFreepik = useAction(api.freepik.search);
   const upsertMedia = useMutation(api.media.upsert);
   const { getNode } = useReactFlow();
-  const { queueNodeDataUpdate, queueNodeResize, status } = useCanvasSync();
+  const { queueNodeDataUpdate, queueNodeResize } = useCanvasSync();
+  const status = useCanvasSyncStatus();
   const shouldSkipInitialSearchRef = useRef(Boolean(initialState?.results?.length));
   const requestSequenceRef = useRef(0);
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);

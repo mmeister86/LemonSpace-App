@@ -53,6 +53,12 @@ import {
 } from "@/components/canvas/canvas-connection-drop-menu";
 import { CanvasPlacementProvider } from "@/components/canvas/canvas-placement-context";
 import { CanvasGraphProvider } from "@/components/canvas/canvas-graph-context";
+import {
+  projectStableGraphEdges,
+  projectStableGraphNodes,
+  type GraphEdgeProjection,
+  type GraphNodeProjection,
+} from "@/components/canvas/canvas-graph-projection";
 import { CanvasPresetsProvider } from "@/components/canvas/canvas-presets-context";
 import {
   AssetBrowserTargetContext,
@@ -65,10 +71,8 @@ import {
   getSingleCharacterHotkey,
   getMiniMapNodeColor,
   getMiniMapNodeStrokeColor,
-  getPendingNodeSizePinsFromLocalOps,
-  getPendingRemovedNodeIdsFromLocalOps,
+  getPendingNodeOpsProjection,
   getPendingRemovedEdgeIdsFromLocalOps,
-  getPendingMovePinsFromLocalOps,
   deselectCanvasEdges,
   isCanvasSelectAllHotkey,
   isEditableKeyboardTarget,
@@ -196,77 +200,78 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
     setEdges,
     disabled: !isSyncOnline,
   });
+  const captureHistory = canvasHistory.capture;
 
   const runCreateNodeWithHistory = useCallback(
     async (...args: Parameters<typeof runCreateNodeOnlineOnly>) => {
-      canvasHistory.capture();
+      captureHistory();
       return await runCreateNodeOnlineOnly(...args);
     },
-    [canvasHistory, runCreateNodeOnlineOnly],
+    [captureHistory, runCreateNodeOnlineOnly],
   );
 
   const runCreateNodeWithEdgeFromSourceWithHistory = useCallback(
     async (...args: Parameters<typeof runCreateNodeWithEdgeFromSourceOnlineOnly>) => {
-      canvasHistory.capture();
+      captureHistory();
       return await runCreateNodeWithEdgeFromSourceOnlineOnly(...args);
     },
-    [canvasHistory, runCreateNodeWithEdgeFromSourceOnlineOnly],
+    [captureHistory, runCreateNodeWithEdgeFromSourceOnlineOnly],
   );
 
   const runCreateNodeWithEdgeToTargetWithHistory = useCallback(
     async (...args: Parameters<typeof runCreateNodeWithEdgeToTargetOnlineOnly>) => {
-      canvasHistory.capture();
+      captureHistory();
       return await runCreateNodeWithEdgeToTargetOnlineOnly(...args);
     },
-    [canvasHistory, runCreateNodeWithEdgeToTargetOnlineOnly],
+    [captureHistory, runCreateNodeWithEdgeToTargetOnlineOnly],
   );
 
   const runCreateNodeWithEdgeSplitWithHistory = useCallback(
     async (...args: Parameters<typeof runCreateNodeWithEdgeSplitOnlineOnly>) => {
-      canvasHistory.capture();
+      captureHistory();
       return await runCreateNodeWithEdgeSplitOnlineOnly(...args);
     },
-    [canvasHistory, runCreateNodeWithEdgeSplitOnlineOnly],
+    [captureHistory, runCreateNodeWithEdgeSplitOnlineOnly],
   );
 
   const runCreateEdgeWithHistory = useCallback(
     async (...args: Parameters<typeof runCreateEdgeMutation>) => {
-      canvasHistory.capture();
+      captureHistory();
       return await runCreateEdgeMutation(...args);
     },
-    [canvasHistory, runCreateEdgeMutation],
+    [captureHistory, runCreateEdgeMutation],
   );
 
   const runRemoveEdgeWithHistory = useCallback(
     async (...args: Parameters<typeof runRemoveEdgeMutation>) => {
-      canvasHistory.capture();
+      captureHistory();
       return await runRemoveEdgeMutation(...args);
     },
-    [canvasHistory, runRemoveEdgeMutation],
+    [captureHistory, runRemoveEdgeMutation],
   );
 
   const runCreateGroupFromSelectionWithHistory = useCallback(
     async (...args: Parameters<typeof runCreateGroupFromSelectionMutation>) => {
-      canvasHistory.capture();
+      captureHistory();
       return await runCreateGroupFromSelectionMutation(...args);
     },
-    [canvasHistory, runCreateGroupFromSelectionMutation],
+    [captureHistory, runCreateGroupFromSelectionMutation],
   );
 
   const runUngroupNodesWithHistory = useCallback(
     async (...args: Parameters<typeof runUngroupNodesMutation>) => {
-      canvasHistory.capture();
+      captureHistory();
       return await runUngroupNodesMutation(...args);
     },
-    [canvasHistory, runUngroupNodesMutation],
+    [captureHistory, runUngroupNodesMutation],
   );
 
   const runUpdateNodeDataWithHistory = useCallback(
     async (...args: Parameters<typeof runUpdateNodeDataMutation>) => {
-      canvasHistory.capture();
+      captureHistory();
       return await runUpdateNodeDataMutation(...args);
     },
-    [canvasHistory, runUpdateNodeDataMutation],
+    [captureHistory, runUpdateNodeDataMutation],
   );
 
   const runResizeNodeWithHistory = useCallback(
@@ -277,11 +282,11 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
     ) => {
       const { skipHistory, ...mutationArgs } = args;
       if (!skipHistory) {
-        canvasHistory.capture();
+        captureHistory();
       }
       return await runResizeNodeMutation(mutationArgs);
     },
-    [canvasHistory, runResizeNodeMutation],
+    [captureHistory, runResizeNodeMutation],
   );
 
   const handleAutoLayout = useCallback(
@@ -316,7 +321,7 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
         return;
       }
 
-      canvasHistory.capture();
+      captureHistory();
 
       for (const move of result.moves) {
         const position = { x: move.positionX, y: move.positionY };
@@ -341,7 +346,7 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
       });
     },
     [
-      canvasHistory,
+      captureHistory,
       edges,
       fitView,
       nodes,
@@ -387,34 +392,34 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
     [assetBrowserTargetNodeId],
   );
 
-  const canvasGraphNodes = useMemo(
-    () =>
-      nodes.map((node) => ({
-        id: node.id,
-        type: node.type ?? "",
-        data: node.data,
-      })),
-    [nodes],
+  // Stable projections: derive from the previous projection during render
+  // (React's "adjust state while rendering" pattern) so unchanged graphs keep
+  // their identity across drag frames without writing refs during render.
+  const [canvasGraphNodes, setCanvasGraphNodes] = useState<GraphNodeProjection[]>(
+    [],
   );
+  const nextCanvasGraphNodes = useMemo(
+    () => projectStableGraphNodes(canvasGraphNodes, nodes),
+    [canvasGraphNodes, nodes],
+  );
+  if (nextCanvasGraphNodes !== canvasGraphNodes) {
+    setCanvasGraphNodes(nextCanvasGraphNodes);
+  }
 
-  const canvasGraphEdges = useMemo(
-    () =>
-      edges.map((edge) => ({
-        source: edge.source,
-        target: edge.target,
-        sourceHandle: edge.sourceHandle ?? undefined,
-        targetHandle: edge.targetHandle ?? undefined,
-        kind:
-          (edge.data as { kind?: string } | undefined)?.kind ??
-          (edge.className === "provenance" ? "provenance" : undefined),
-        className: edge.className ?? undefined,
-      })),
-    [edges],
+  const [canvasGraphEdges, setCanvasGraphEdges] = useState<GraphEdgeProjection[]>(
+    [],
   );
+  const nextCanvasGraphEdges = useMemo(
+    () => projectStableGraphEdges(canvasGraphEdges, edges),
+    [canvasGraphEdges, edges],
+  );
+  if (nextCanvasGraphEdges !== canvasGraphEdges) {
+    setCanvasGraphEdges(nextCanvasGraphEdges);
+  }
 
   useEffect(() => {
     if (firstOutputMarkedRef.current) return;
-    const hasCompletedOutput = canvasGraphNodes.some((node) => {
+    const hasCompletedOutput = nextCanvasGraphNodes.some((node) => {
       const data = node.data as Record<string, unknown> | undefined;
       const status = data?._status;
       const hasVisibleResult = Boolean(data?.url || data?.storageId || data?.body);
@@ -429,7 +434,7 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
     if (!hasCompletedOutput) return;
     firstOutputMarkedRef.current = true;
     markMilestone("firstOutput");
-  }, [canvasGraphNodes, markMilestone]);
+  }, [nextCanvasGraphNodes, markMilestone]);
 
   const favoriteProjection = useMemo(
     () =>
@@ -441,41 +446,21 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
     [edges, nodes, focusFavorites],
   );
 
-  const pendingRemovedEdgeIds = useMemo(
-    () => {
-      void convexEdges;
-      void edgeSyncNonce;
-      return getPendingRemovedEdgeIdsFromLocalOps(canvasId as string);
-    },
-    [canvasId, convexEdges, edgeSyncNonce],
-  );
+  const pendingRemovedEdgeIds = useMemo(() => {
+    void convexEdges;
+    void edgeSyncNonce;
+    return getPendingRemovedEdgeIdsFromLocalOps(canvasId as string);
+  }, [canvasId, convexEdges, edgeSyncNonce]);
 
-  const pendingRemovedNodeIds = useMemo(
-    () => {
-      void convexNodes;
-      void edgeSyncNonce;
-      return getPendingRemovedNodeIdsFromLocalOps(canvasId as string);
-    },
-    [canvasId, convexNodes, edgeSyncNonce],
-  );
-
-  const pendingMovePins = useMemo(
-    () => {
-      void convexNodes;
-      void edgeSyncNonce;
-      return getPendingMovePinsFromLocalOps(canvasId as string);
-    },
-    [canvasId, convexNodes, edgeSyncNonce],
-  );
-
-  const pendingNodeSizePins = useMemo(
-    () => {
-      void convexNodes;
-      void edgeSyncNonce;
-      return getPendingNodeSizePinsFromLocalOps(canvasId as string);
-    },
-    [canvasId, convexNodes, edgeSyncNonce],
-  );
+  const {
+    removedNodeIds: pendingRemovedNodeIds,
+    movePins: pendingMovePins,
+    nodeSizePins: pendingNodeSizePins,
+  } = useMemo(() => {
+    void convexNodes;
+    void edgeSyncNonce;
+    return getPendingNodeOpsProjection(canvasId as string);
+  }, [canvasId, convexNodes, edgeSyncNonce]);
 
   const handleNavToolChange = useCallback((tool: CanvasNavTool) => {
     if (tool === "scissor") {
@@ -600,7 +585,7 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
     runBatchRemoveNodesMutation,
     runCreateEdgeMutation,
     runRemoveEdgeMutation,
-    onHistoryCapture: canvasHistory.capture,
+    onHistoryCapture: captureHistory,
   });
 
   const {
@@ -788,7 +773,7 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
     runSplitEdgeAtExistingNodeMutation,
     onInvalidConnection: showConnectionRejectedToast,
     syncPendingMoveForClientRequest,
-    onHistoryCapture: canvasHistory.capture,
+    onHistoryCapture: captureHistory,
   });
 
   const onEdgesChange = useCallback((changes: EdgeChange[]) => {
@@ -817,27 +802,28 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
     syncPendingMoveForClientRequest,
   });
 
-  const canvasSyncContextValue = useMemo(
+  const canvasSyncActions = useMemo(
     () => ({
       queueNodeDataUpdate: runUpdateNodeDataWithHistory,
       queueNodeResize: runResizeNodeWithHistory,
       ungroupNodes: runUngroupNodesWithHistory,
       notifyOfflineUnsupported,
-      status: {
-        pendingCount: pendingSyncCount,
-        isSyncing,
-        isOffline: !isSyncOnline,
-      },
     }),
     [
-      isSyncOnline,
-      isSyncing,
       notifyOfflineUnsupported,
-      pendingSyncCount,
       runResizeNodeWithHistory,
       runUngroupNodesWithHistory,
       runUpdateNodeDataWithHistory,
     ],
+  );
+
+  const canvasSyncStatus = useMemo(
+    () => ({
+      pendingCount: pendingSyncCount,
+      isSyncing,
+      isOffline: !isSyncOnline,
+    }),
+    [isSyncOnline, isSyncing, pendingSyncCount],
   );
 
   // ─── Future hook seam: render assembly ────────────────────────
@@ -853,7 +839,7 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
   }
 
   return (
-    <CanvasSyncProvider value={canvasSyncContextValue}>
+    <CanvasSyncProvider actions={canvasSyncActions} status={canvasSyncStatus}>
       <CanvasPresetsProvider enabled={hasPresetAwareNodes}>
         <CanvasPlacementProvider
           canvasId={canvasId}
@@ -956,7 +942,10 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
             scissorsMode={scissorsMode}
             onInsertClick={handleEdgeInsertClick}
           >
-            <CanvasGraphProvider nodes={canvasGraphNodes} edges={canvasGraphEdges}>
+            <CanvasGraphProvider
+              nodes={nextCanvasGraphNodes}
+              edges={nextCanvasGraphEdges}
+            >
               <CollapsedNodeDrawerToolbarProvider>
                 <ReactFlow
                   style={edgeInsertReflowStyle}

@@ -18,7 +18,10 @@ import {
 import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
 import AdjustmentPreview from "@/components/canvas/nodes/adjustment-preview";
 import BaseNodeWrapper from "@/components/canvas/nodes/base-node-wrapper";
-import { useNodeLocalData } from "@/components/canvas/nodes/use-node-local-data";
+import {
+  NODE_SLIDER_SAVE_DELAY_MS,
+  useNodeLocalData,
+} from "@/components/canvas/nodes/use-node-local-data";
 import type { Id } from "@/convex/_generated/dataModel";
 import { preserveNodeFavorite } from "@/lib/canvas-node-favorite";
 import {
@@ -458,11 +461,11 @@ export function AdjustmentNodeBody<TData extends AdjustmentData>({
       ) as TData,
     [config],
   );
-  const { localData, applyLocalData, updateLocalData } = useNodeLocalData<TData>({
+  const { localData, applyLocalData, updateLocalData, flushPendingSave } = useNodeLocalData<TData>({
     nodeId: id,
     data,
     normalize: normalizeData,
-    saveDelayMs: 16,
+    saveDelayMs: NODE_SLIDER_SAVE_DELAY_MS,
     onSave: (next) =>
       queueNodeDataUpdate({
         nodeId: id as Id<"nodes">,
@@ -559,6 +562,8 @@ export function AdjustmentNodeBody<TData extends AdjustmentData>({
         currentParams={localData}
       />
 
+      {/* Save as soon as a slider is released (pointer or key), not after the debounce. */}
+      <div className="contents" onPointerUp={flushPendingSave} onKeyUp={flushPendingSave}>
       <ParameterSlider
         id={`${id}-${config.nodeType}-params`}
         className="min-w-0 max-w-none"
@@ -572,6 +577,7 @@ export function AdjustmentNodeBody<TData extends AdjustmentData>({
           updateData((current) => config.applySliderValues(current, values));
         }}
       />
+      </div>
     </div>
   );
 }

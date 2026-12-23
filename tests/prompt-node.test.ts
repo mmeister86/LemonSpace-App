@@ -91,8 +91,8 @@ vi.mock("@/hooks/use-debounced-callback", () => ({
 vi.mock("@/components/canvas/canvas-sync-context", () => ({
   useCanvasSync: () => ({
     queueNodeDataUpdate: mocks.queueNodeDataUpdate,
-    status: { isOffline: false, isSyncing: false, pendingCount: 0 },
   }),
+  useCanvasSyncStatus: () => ({ isOffline: false, isSyncing: false, pendingCount: 0 }),
 }));
 
 vi.mock("@/components/canvas/canvas-graph-context", () => ({

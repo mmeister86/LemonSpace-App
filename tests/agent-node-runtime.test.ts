@@ -50,12 +50,12 @@ vi.mock("@/hooks/use-auth-query", () => ({
 vi.mock("@/components/canvas/canvas-sync-context", () => ({
   useCanvasSync: () => ({
     queueNodeDataUpdate: mocks.queueNodeDataUpdate,
-    status: {
+  }),
+  useCanvasSyncStatus: () => ({
       isOffline: mocks.isOffline,
       isSyncing: mocks.isSyncing,
       pendingCount: mocks.syncPendingCount,
-    },
-  }),
+    }),
 }));
 
 vi.mock("@/lib/toast", () => ({
