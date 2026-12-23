@@ -574,8 +574,9 @@ export default function PromptNode({
               Prompt aus verbundenen Text-Nodes
             </p>
             <div className="mt-1 space-y-2">
-              {inputMeta.textInputs.map((input) => (
-                <div key={input.sourceNodeId}>
+              {inputMeta.textInputs.map((input, index) => (
+                // One text node can be connected more than once, so its id alone is not unique.
+                <div key={`${input.sourceNodeId}:${index}`}>
                   <p className="text-[10px] font-medium uppercase text-violet-700/80 dark:text-violet-300/80">
                     {input.label}
                   </p>

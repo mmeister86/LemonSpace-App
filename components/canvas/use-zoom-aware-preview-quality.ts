@@ -43,28 +43,30 @@ export function useZoomAwarePreviewQuality({
 }: ZoomAwarePreviewQualityInput): {
   previewQuality: CanvasPreviewQuality;
   sourceQuality: CanvasPreviewSourceQuality;
-  zoom: number;
 } {
-  const zoom = useStore((state) => state.transform[2]);
   const normalizedWidth = normalizeDimension(width, 320);
   const normalizedHeight = normalizeDimension(height, normalizedWidth);
   const devicePixelRatio = readDevicePixelRatio();
 
-  return useMemo(() => {
-    const previewQuality = computeZoomAwarePreviewQuality({
+  // Select the quality tier, not the zoom: the tier changes at two thresholds,
+  // the zoom on every wheel step, and every preview node subscribes here.
+  const previewQuality = useStore((state) =>
+    computeZoomAwarePreviewQuality({
       width: normalizedWidth,
       height: normalizedHeight,
-      zoom,
+      zoom: state.transform[2],
       devicePixelRatio,
       maxDevicePixelRatio,
-    });
+    }),
+  );
 
-    return {
+  return useMemo(
+    () => ({
       previewQuality,
       sourceQuality: sourceQualityForPreviewQuality(previewQuality),
-      zoom,
-    };
-  }, [devicePixelRatio, maxDevicePixelRatio, normalizedHeight, normalizedWidth, zoom]);
+    }),
+    [previewQuality],
+  );
 }
 
 export function useZoomAwarePreviewUrl({

@@ -33,7 +33,6 @@ function renderHook() {
   return JSON.parse(raw) as {
     previewQuality: string;
     sourceQuality: string;
-    zoom: number;
   };
 }
 
@@ -47,7 +46,6 @@ describe("useZoomAwarePreviewQuality", () => {
     mocks.zoom = 0.25;
     const result = renderHook();
 
-    expect(result.zoom).toBe(0.25);
     expect(result.previewQuality).toBe(
       computeZoomAwarePreviewQuality({
         width: 400,
@@ -63,5 +61,14 @@ describe("useZoomAwarePreviewQuality", () => {
     const selector = mocks.selectors[0]!;
 
     expect(selector({ transform: [0, 0, 2] })).toBe(selector({ transform: [500, -300, 2] }));
+  });
+
+  it("selects a value that only changes when the quality tier changes", () => {
+    renderHook();
+    const selector = mocks.selectors[0]!;
+
+    // 400px edge at dpr 1: zoom 0.3 and 0.6 are both "low" (<= 360px effective edge).
+    expect(selector({ transform: [0, 0, 0.3] })).toBe(selector({ transform: [0, 0, 0.6] }));
+    expect(selector({ transform: [0, 0, 0.3] })).not.toBe(selector({ transform: [0, 0, 3] }));
   });
 });
