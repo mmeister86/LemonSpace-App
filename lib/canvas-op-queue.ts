@@ -141,9 +141,28 @@ export async function dropCanvasSyncOpsByNodeIds(
 ): Promise<string[]> {
   if (nodeIds.length === 0) return [];
   const nodeIdSet = new Set(nodeIds);
-  return await dropCanvasSyncOpsByPredicate(canvasId, (op) =>
-    canvasSyncOpTouchesNodeId(op, nodeIdSet),
-  );
+  const queue = await listCanvasSyncOps(canvasId);
+  const idsToDrop: string[] = [];
+  const prunedOps: CanvasSyncOp[] = [];
+  for (const op of queue) {
+    if (op.type === "batchMoveNodes") {
+      // Keep the moves of nodes that are not being deleted.
+      const remaining = op.payload.moves.filter((move) => !nodeIdSet.has(move.nodeId));
+      if (remaining.length === op.payload.moves.length) continue;
+      if (remaining.length === 0) {
+        idsToDrop.push(op.id);
+      } else {
+        prunedOps.push({ ...op, payload: { moves: remaining } });
+      }
+      continue;
+    }
+    if (canvasSyncOpTouchesNodeId(op, nodeIdSet)) idsToDrop.push(op.id);
+  }
+  if (prunedOps.length > 0) {
+    await putStoredCanvasSyncOps(prunedOps, { deleteIds: prunedOps.map((op) => op.id) });
+  }
+  await deleteStoredCanvasSyncOps(idsToDrop);
+  return idsToDrop;
 }
 
 export async function dropCanvasSyncOpsByClientRequestIds(
