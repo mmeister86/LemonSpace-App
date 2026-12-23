@@ -914,8 +914,8 @@ describe("preview histogram call sites", () => {
       useCanvasSync: () => ({
         queueNodeDataUpdate: vi.fn(async () => undefined),
         queueNodeResize: vi.fn(async () => undefined),
-        status: { isOffline: false },
       }),
+      useCanvasSyncStatus: () => ({ isOffline: false }),
     }));
     vi.doMock("@/hooks/use-debounced-callback", () => ({
       useDebouncedCallback: (callback: () => void) => callback,
@@ -1106,8 +1106,8 @@ describe("preview histogram call sites", () => {
       useCanvasSync: () => ({
         queueNodeDataUpdate: vi.fn(async () => undefined),
         queueNodeResize: vi.fn(async () => undefined),
-        status: { isOffline: false },
       }),
+      useCanvasSyncStatus: () => ({ isOffline: false }),
     }));
     vi.doMock("@/hooks/use-debounced-callback", () => ({
       useDebouncedCallback: (callback: () => void) => callback,
@@ -1305,8 +1305,8 @@ describe("preview histogram call sites", () => {
       useCanvasSync: () => ({
         queueNodeDataUpdate: vi.fn(async () => undefined),
         queueNodeResize,
-        status: { isOffline: false },
       }),
+      useCanvasSyncStatus: () => ({ isOffline: false }),
     }));
     vi.doMock("@/hooks/use-debounced-callback", () => ({
       useDebouncedCallback: (callback: () => void) => callback,

@@ -16,7 +16,8 @@ vi.mock("@/components/canvas/nodes/base-node-wrapper", () => ({
 }));
 
 vi.mock("@/components/canvas/canvas-sync-context", () => ({
-  useCanvasSync: () => ({ status: { isOffline: false } }),
+  useCanvasSync: () => ({ }),
+  useCanvasSyncStatus: () => ({ isOffline: false }),
 }));
 
 vi.mock("convex/react", () => ({ useAction: () => vi.fn() }));

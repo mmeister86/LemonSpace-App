@@ -50,8 +50,8 @@ vi.mock("@/components/canvas/canvas-sync-context", () => ({
   useCanvasSync: () => ({
     queueNodeDataUpdate: mocks.queueNodeDataUpdate,
     queueNodeResize: mocks.queueNodeResize,
-    status: { isOffline: false },
   }),
+  useCanvasSyncStatus: () => ({ isOffline: false }),
 }));
 
 import { VideoBrowserPanel } from "@/components/canvas/video-browser-panel";

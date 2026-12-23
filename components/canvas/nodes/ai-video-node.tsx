@@ -14,7 +14,7 @@ import { Position, useReactFlow, type Node, type NodeProps } from "@xyflow/react
 
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
+import { useCanvasSyncStatus } from "@/components/canvas/canvas-sync-context";
 import { classifyError } from "@/lib/ai-errors";
 import { getVideoModel, type VideoModelDurationSeconds } from "@/lib/ai-video-models";
 import { toast } from "@/lib/toast";
@@ -48,7 +48,7 @@ export default function AiVideoNode({ id, data, selected }: NodeProps<AiVideoNod
   const tToast = useTranslations("toasts");
   const nodeData = data as AiVideoNodeData;
   const { getEdges, getNode } = useReactFlow();
-  const { status: syncStatus } = useCanvasSync();
+  const syncStatus = useCanvasSyncStatus();
   const generateVideo = useAction(
     (api as unknown as {
       ai: {

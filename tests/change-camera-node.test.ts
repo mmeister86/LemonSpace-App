@@ -64,8 +64,8 @@ vi.mock("@/components/canvas/canvas-placement-context", () => ({
 vi.mock("@/components/canvas/canvas-sync-context", () => ({
   useCanvasSync: () => ({
     queueNodeDataUpdate: vi.fn(async () => undefined),
-    status: { isOffline: false },
   }),
+  useCanvasSyncStatus: () => ({ isOffline: false }),
 }));
 
 vi.mock("@/components/canvas/canvas-handle", () => ({

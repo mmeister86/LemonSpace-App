@@ -15,7 +15,7 @@ import { useLocale } from "next-intl";
 
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
+import { useCanvasSync, useCanvasSyncStatus } from "@/components/canvas/canvas-sync-context";
 import { useAuthQuery } from "@/hooks/use-auth-query";
 import {
   DEFAULT_AGENT_MODEL_ID,
@@ -113,8 +113,15 @@ function useSafeCanvasSync() {
   } catch {
     return {
       queueNodeDataUpdate: async () => undefined,
-      status: { isOffline: false, isSyncing: false, pendingCount: 0 },
     };
+  }
+}
+
+function useSafeCanvasSyncStatus() {
+  try {
+    return useCanvasSyncStatus();
+  } catch {
+    return { isOffline: false, isSyncing: false, pendingCount: 0 };
   }
 }
 
@@ -239,7 +246,8 @@ export default function AgentNode({ id, data, selected }: NodeProps<AgentNodeTyp
   const template =
     getAgentTemplate(nodeData.templateId ?? DEFAULT_AGENT_TEMPLATE_ID) ??
     getAgentTemplate(DEFAULT_AGENT_TEMPLATE_ID);
-  const { queueNodeDataUpdate, status } = useSafeCanvasSync();
+  const { queueNodeDataUpdate } = useSafeCanvasSync();
+  const status = useSafeCanvasSyncStatus();
   const subscription = useSafeSubscription();
   const userTier = normalizePublicTier(subscription?.tier ?? "free");
 

@@ -45,7 +45,7 @@ app/(app)/canvas/[canvasId]/page.tsx
 | `canvas-flow-reconciliation-helpers.ts` | Helper für Flow-Reconciliation (Server-State vs. Client-State) |
 | `canvas-graph-context.tsx` | React Context für Canvas-Graph-Zugang (Nodes, Edges) |
 | `canvas-graph-projection.ts` | Reine Helfer: projizieren RF-Nodes/Edges stabil (Identität bleibt bei Drag/Selection erhalten) für den Graph-Context |
-| `canvas-sync-context.tsx` | React Context für Canvas-Sync-Engine (Queue, Retry, Online-Status) |
+| `canvas-sync-context.tsx` | Zwei React Contexts für die Canvas-Sync-Engine: Aktionen (`useCanvasSync`, stabile Identität) und Status (`useCanvasSyncStatus`: pendingCount, isSyncing, isOffline) |
 | `use-canvas-connections.ts` | Hook für Canvas-Connection-Management (Validierung, Creation) |
 | `use-canvas-drop.ts` | Hook für Drag-and-Drop auf den Canvas (Node-Erstellung bei Drop) |
 | `use-canvas-edge-insertions.ts` | Hook für automatische Edge-Insertions bei Node-Erstellung |

@@ -14,7 +14,7 @@ import { useTranslations } from "next-intl";
 
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
+import { useCanvasSyncStatus } from "@/components/canvas/canvas-sync-context";
 import { classifyError } from "@/lib/ai-errors";
 import {
   clearLocalNodeStream,
@@ -65,7 +65,7 @@ export default function AiTextOutputNode({
   const t = useTranslations("aiTextOutputNode");
   const nodeData = data as AiTextOutputNodeData;
   const { getEdges, getNode } = useReactFlow();
-  const { status: syncStatus } = useCanvasSync();
+  const syncStatus = useCanvasSyncStatus();
   const [isRetrying, setIsRetrying] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const generateText = useAction(

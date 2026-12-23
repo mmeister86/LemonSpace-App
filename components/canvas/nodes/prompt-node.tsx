@@ -20,7 +20,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import BaseNodeWrapper from "./base-node-wrapper";
 import { useCanvasPlacement } from "@/components/canvas/canvas-placement-context";
-import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
+import { useCanvasSync, useCanvasSyncStatus } from "@/components/canvas/canvas-sync-context";
 import { useCanvasGraph } from "@/components/canvas/canvas-graph-context";
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
 import {
@@ -322,7 +322,8 @@ export default function PromptNode({
   const hasEnoughCredits =
     availableCredits !== null && availableCredits >= creditCost;
 
-  const { queueNodeDataUpdate, status } = useCanvasSync();
+  const { queueNodeDataUpdate } = useCanvasSync();
+  const status = useCanvasSyncStatus();
   const generateImage = useAction(api.ai.generateImage);
   const generateUploadUrl = useMutation(api.storage.generateUploadUrl);
   const { createNodeConnectedFromSource } = useCanvasPlacement();

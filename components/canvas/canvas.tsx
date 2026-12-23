@@ -802,27 +802,28 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
     syncPendingMoveForClientRequest,
   });
 
-  const canvasSyncContextValue = useMemo(
+  const canvasSyncActions = useMemo(
     () => ({
       queueNodeDataUpdate: runUpdateNodeDataWithHistory,
       queueNodeResize: runResizeNodeWithHistory,
       ungroupNodes: runUngroupNodesWithHistory,
       notifyOfflineUnsupported,
-      status: {
-        pendingCount: pendingSyncCount,
-        isSyncing,
-        isOffline: !isSyncOnline,
-      },
     }),
     [
-      isSyncOnline,
-      isSyncing,
       notifyOfflineUnsupported,
-      pendingSyncCount,
       runResizeNodeWithHistory,
       runUngroupNodesWithHistory,
       runUpdateNodeDataWithHistory,
     ],
+  );
+
+  const canvasSyncStatus = useMemo(
+    () => ({
+      pendingCount: pendingSyncCount,
+      isSyncing,
+      isOffline: !isSyncOnline,
+    }),
+    [isSyncOnline, isSyncing, pendingSyncCount],
   );
 
   // ─── Future hook seam: render assembly ────────────────────────
@@ -838,7 +839,7 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
   }
 
   return (
-    <CanvasSyncProvider value={canvasSyncContextValue}>
+    <CanvasSyncProvider actions={canvasSyncActions} status={canvasSyncStatus}>
       <CanvasPresetsProvider enabled={hasPresetAwareNodes}>
         <CanvasPlacementProvider
           canvasId={canvasId}

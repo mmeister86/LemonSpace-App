@@ -27,7 +27,7 @@ import { pickPreviewVideoFile, pickVideoFile } from "@/lib/pexels-types";
 import { preserveNodeFavorite } from "@/lib/canvas-node-favorite";
 import { buildPexelsVideoDedupeKey } from "@/lib/media-archive";
 import { toast } from "@/lib/toast";
-import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
+import { useCanvasSync, useCanvasSyncStatus } from "@/components/canvas/canvas-sync-context";
 
 type Orientation = "" | "landscape" | "portrait" | "square";
 type DurationFilter = "all" | "short" | "medium" | "long";
@@ -93,7 +93,8 @@ export function VideoBrowserPanel({
   const popularVideos = useAction(api.pexels.popularVideos);
   const upsertMedia = useMutation(api.media.upsert);
   const { getNode } = useReactFlow();
-  const { queueNodeDataUpdate, queueNodeResize, status } = useCanvasSync();
+  const { queueNodeDataUpdate, queueNodeResize } = useCanvasSync();
+  const status = useCanvasSyncStatus();
   const shouldSkipInitialSearchRef = useRef(
     Boolean(initialState?.results?.length),
   );

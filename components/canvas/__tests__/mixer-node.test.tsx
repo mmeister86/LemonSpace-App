@@ -61,8 +61,8 @@ vi.mock("@/components/canvas/canvas-sync-context", () => ({
   useCanvasSync: () => ({
     queueNodeDataUpdate: mocks.queueNodeDataUpdate,
     queueNodeResize: mocks.queueNodeResize,
-    status: { pendingCount: 0, isSyncing: false, isOffline: false },
   }),
+  useCanvasSyncStatus: () => ({ pendingCount: 0, isSyncing: false, isOffline: false }),
 }));
 
 vi.mock("@/components/canvas/nodes/base-node-wrapper", () => ({

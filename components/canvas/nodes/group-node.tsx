@@ -10,7 +10,7 @@ import { Position, useReactFlow, type NodeProps, type Node } from "@xyflow/react
 import { FolderMinus } from "lucide-react";
 import type { Id } from "@/convex/_generated/dataModel";
 import BaseNodeWrapper from "./base-node-wrapper";
-import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
+import { useCanvasSync, useCanvasSyncStatus } from "@/components/canvas/canvas-sync-context";
 import CanvasHandle from "@/components/canvas/canvas-handle";
 import { getDirectUngroupChildPositions } from "@/components/canvas/canvas-grouping-helpers";
 
@@ -28,8 +28,8 @@ export default function GroupNode({ id, data, selected }: NodeProps<GroupNode>) 
     queueNodeDataUpdate,
     ungroupNodes,
     notifyOfflineUnsupported,
-    status,
   } = useCanvasSync();
+  const status = useCanvasSyncStatus();
   const { getNodes } = useReactFlow();
   const [label, setLabel] = useState(data.label ?? "Gruppe");
   const [isEditing, setIsEditing] = useState(false);

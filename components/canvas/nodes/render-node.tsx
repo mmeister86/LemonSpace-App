@@ -10,7 +10,7 @@ import { Position, type Node, type NodeProps } from "@xyflow/react";
 import { Maximize2 } from "lucide-react";
 
 import CanvasHandle from "@/components/canvas/canvas-handle";
-import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
+import { useCanvasSync, useCanvasSyncStatus } from "@/components/canvas/canvas-sync-context";
 import BaseNodeWrapper from "@/components/canvas/nodes/base-node-wrapper";
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -42,7 +42,8 @@ import { useRenderNodeRendering } from "./use-render-node-rendering";
 export type RenderNodeType = Node<RenderNodeData, "render">;
 
 export default function RenderNode({ id, data, selected, width, height }: NodeProps<RenderNodeType>) {
-  const { queueNodeDataUpdate, queueNodeResize, status } = useCanvasSync();
+  const { queueNodeDataUpdate, queueNodeResize } = useCanvasSync();
+  const status = useCanvasSyncStatus();
   const [localData, setLocalData] = useState<PersistedRenderData>(() => sanitizeRenderData(data));
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isFullscreenOpen, setIsFullscreenOpen] = useState(false);

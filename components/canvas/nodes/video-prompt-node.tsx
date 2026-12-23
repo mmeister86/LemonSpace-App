@@ -23,7 +23,7 @@ import {
 } from "@/lib/ai-video-models";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useCanvasPlacement } from "@/components/canvas/canvas-placement-context";
-import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
+import { useCanvasSync, useCanvasSyncStatus } from "@/components/canvas/canvas-sync-context";
 import { useAuthQuery } from "@/hooks/use-auth-query";
 import { api } from "@/convex/_generated/api";
 import { toast } from "@/lib/toast";
@@ -72,7 +72,8 @@ export default function VideoPromptNode({
   const nodeData = data as VideoPromptNodeData;
   const router = useRouter();
   const { getNode } = useReactFlow();
-  const { queueNodeDataUpdate, status } = useCanvasSync();
+  const { queueNodeDataUpdate } = useCanvasSync();
+  const status = useCanvasSyncStatus();
   const { createNodeConnectedFromSource } = useCanvasPlacement();
   const balance = useAuthQuery(api.credits.getBalance);
   const edges = useStore((store) => store.edges);

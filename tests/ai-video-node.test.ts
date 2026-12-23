@@ -36,8 +36,8 @@ vi.mock("@/convex/_generated/api", () => ({
 
 vi.mock("@/components/canvas/canvas-sync-context", () => ({
   useCanvasSync: () => ({
-    status: { isOffline: false, isSyncing: false, pendingCount: 0 },
   }),
+  useCanvasSyncStatus: () => ({ isOffline: false, isSyncing: false, pendingCount: 0 }),
 }));
 
 vi.mock("@/lib/toast", () => ({

@@ -44,12 +44,12 @@ vi.mock("@/components/canvas/canvas-sync-context", () => ({
     queueNodeDataUpdate: mocks.queueNodeDataUpdate,
     ungroupNodes: mocks.ungroupNodes,
     notifyOfflineUnsupported: mocks.notifyOfflineUnsupported,
-    status: {
+  }),
+  useCanvasSyncStatus: () => ({
       pendingCount: 0,
       isSyncing: false,
       isOffline: false,
-    },
-  }),
+    }),
 }));
 
 vi.mock("@/components/canvas/canvas-placement-context", () => ({

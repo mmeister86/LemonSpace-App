@@ -13,7 +13,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
 import BaseNodeWrapper from "./base-node-wrapper";
 import { toast } from "@/lib/toast";
-import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
+import { useCanvasSync, useCanvasSyncStatus } from "@/components/canvas/canvas-sync-context";
 import CanvasHandle from "@/components/canvas/canvas-handle";
 import { exportFrameAsJpeg } from "@/components/canvas/frame-jpeg-export";
 
@@ -34,7 +34,8 @@ export default function FrameNode({
 }: NodeProps) {
   const t = useTranslations('toasts');
   const nodeData = data as FrameNodeData;
-  const { queueNodeDataUpdate, status } = useCanvasSync();
+  const { queueNodeDataUpdate } = useCanvasSync();
+  const status = useCanvasSyncStatus();
   const { fitBounds, getViewport, setViewport } = useReactFlow();
 
   const [label, setLabel] = useState(nodeData.label ?? "Frame");

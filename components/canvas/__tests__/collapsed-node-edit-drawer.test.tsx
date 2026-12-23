@@ -175,11 +175,11 @@ function TestApp() {
   return (
     <CanvasGraphProvider nodes={mocks.allNodes as never} edges={mocks.edges as never}>
       <CanvasSyncProvider
-        value={{
+        actions={{
           queueNodeDataUpdate: mocks.queueNodeDataUpdate,
           queueNodeResize: mocks.queueNodeResize,
-          status: { pendingCount: 0, isSyncing: false, isOffline: false },
         }}
+        status={{ pendingCount: 0, isSyncing: false, isOffline: false }}
       >
         <CollapsedNodeEditDrawer />
       </CanvasSyncProvider>

@@ -619,8 +619,8 @@ describe("favorite retention in strict local node flows", () => {
       useCanvasSync: () => ({
         queueNodeDataUpdate,
         queueNodeResize: vi.fn(async () => undefined),
-        status: { isOffline: false },
       }),
+      useCanvasSyncStatus: () => ({ isOffline: false }),
     }));
 
     vi.doMock("@/components/canvas/canvas-graph-context", () => ({

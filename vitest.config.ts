@@ -41,6 +41,7 @@ export default defineConfig({
       "components/canvas/__tests__/canvas-media-utils.test.ts",
       "components/canvas/__tests__/crop-node.test.tsx",
       "components/canvas/__tests__/base-node-wrapper.test.tsx",
+      "components/canvas/__tests__/canvas-sync-context.test.tsx",
       "components/canvas/__tests__/media-backlight.test.tsx",
       "components/canvas/__tests__/text-node-richtext.test.ts",
       "components/canvas/__tests__/text-node.test.tsx",

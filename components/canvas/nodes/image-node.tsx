@@ -34,7 +34,7 @@ import {
   emitDashboardSnapshotCacheInvalidationSignal,
   invalidateDashboardSnapshotForLastSignedInUser,
 } from "@/lib/dashboard-snapshot-cache";
-import { useCanvasSync } from "@/components/canvas/canvas-sync-context";
+import { useCanvasSync, useCanvasSyncStatus } from "@/components/canvas/canvas-sync-context";
 import { useMutation } from "convex/react";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -160,7 +160,8 @@ export default function ImageNode({
   const tMedia = useTranslations("mediaLibrary.imageNode");
   const generateUploadUrl = useMutation(api.storage.generateUploadUrl);
   const registerUploadedImageMedia = useMutation(api.storage.registerUploadedImageMedia);
-  const { queueNodeDataUpdate, queueNodeResize, status } = useCanvasSync();
+  const { queueNodeDataUpdate, queueNodeResize } = useCanvasSync();
+  const status = useCanvasSyncStatus();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadPhase, setUploadPhase] = useState<"idle" | "uploading" | "syncing">("idle");
   const [uploadProgress, setUploadProgress] = useState(0);
