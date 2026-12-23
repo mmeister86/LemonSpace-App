@@ -23,10 +23,14 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
         with:
+          # If a `packageManager` field is ever added to package.json, remove this
+          # input: the action fails when the two disagree.
           version: 12
 
       - name: Set up Node.js
@@ -68,10 +72,21 @@ jobs:
         env:
           COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$COOLIFY_WEBHOOK" ] || [ -z "$COOLIFY_TOKEN" ]; then
             echo "::error::COOLIFY_WEBHOOK and COOLIFY_TOKEN must be set as repository secrets. Nothing was deployed."
             exit 1
+          fi
+          # Coolify builds the latest commit of the branch, not a given SHA.
+          # Only deploy while the verified commit is still the head of master.
+          if ! head_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha) || [ -z "$head_sha" ]; then
+            echo "::error::Could not determine the head of master. Nothing was deployed."
+            exit 1
+          fi
+          if [ "$head_sha" != "$GITHUB_SHA" ]; then
+            echo "::notice::master has moved on to $head_sha. This run's commit ($GITHUB_SHA) was not deployed; the newer run verifies and deploys it."
+            exit 0
           fi
           curl --fail-with-body --silent --show-error \
             --request POST "$COOLIFY_WEBHOOK" \

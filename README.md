@@ -259,19 +259,20 @@ pnpm lint
 
 ## CI/CD
 
-The GitHub Actions workflow `.github/workflows/ci.yml` runs on every pull request to `master` and on every push to `master`. The `Verify` job installs dependencies from the lockfile, then runs lint, typecheck, tests and a production build. Only a push to `master` whose `Verify` job succeeded triggers the Coolify deployment (job `Deploy to Coolify`); pull requests are verified but never deployed.
+The GitHub Actions workflow `.github/workflows/ci.yml` runs on every pull request to `master` and on every push to `master`. The `Verify` job installs dependencies from the lockfile, then runs lint, typecheck, tests and a production build. Pull requests are verified but never deployed. The `Deploy to Coolify` job runs only after a successful `Verify` on a push to `master`, and only while that commit is still the head of `master`. Coolify itself builds the head of the branch, not a specific commit.
 
 One-time setup:
 
 1. In Coolify, enable API access (Settings → Advanced → API access) if you self-host. Create an API token with only the **Deploy** permission (Keys & Tokens → API Tokens), and copy the application's **Deploy webhook URL** (application → Webhooks).
 2. Add both as GitHub repository secrets: `COOLIFY_TOKEN` (the API token) and `COOLIFY_WEBHOOK` (the webhook URL).
 3. In Coolify, set the application's Advanced → Deployment → **Auto deploy** to **Manual deployments only**. Otherwise Coolify keeps deploying every push regardless of CI.
-4. Recommended: protect `master` and require the `Verify` status check with "Require branches to be up to date before merging", so nothing unverified can be merged.
+4. Required: protect `master`: require the `Verify` status check, enable "Require branches to be up to date before merging" and "Do not allow bypassing the above settings", and allow no direct pushes. With these rules every commit on `master` has already passed `Verify` as a pull request, which is what makes the guarantee hold even in the short window between the head check and Coolify fetching the branch.
 
 Notes:
 
 - The build step uses placeholder values for `NEXT_PUBLIC_CONVEX_URL` and `NEXT_PUBLIC_CONVEX_SITE_URL`. The build only needs them to be set; it does not call them.
 - The Node.js version in the workflow (22) should match the version Coolify builds with.
+- When several pushes land on `master` quickly, GitHub keeps only the newest pending run per branch, so an in-between run shows as cancelled and its commit is deployed by the newer run. This is expected, not a failure.
 - Convex functions and schema are deployed separately; this workflow does not deploy them.
 
 ## License
