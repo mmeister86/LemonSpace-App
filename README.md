@@ -257,6 +257,23 @@ Run lint before shipping broad changes:
 pnpm lint
 ```
 
+## CI/CD
+
+The GitHub Actions workflow `.github/workflows/ci.yml` runs on every pull request to `master` and on every push to `master`. The `Verify` job installs dependencies from the lockfile, then runs lint, typecheck, tests and a production build. Only a push to `master` whose `Verify` job succeeded triggers the Coolify deployment (job `Deploy to Coolify`); pull requests are verified but never deployed.
+
+One-time setup:
+
+1. In Coolify, enable API access (Settings → Advanced → API access) if you self-host. Create an API token with only the **Deploy** permission (Keys & Tokens → API Tokens), and copy the application's **Deploy webhook URL** (application → Webhooks).
+2. Add both as GitHub repository secrets: `COOLIFY_TOKEN` (the API token) and `COOLIFY_WEBHOOK` (the webhook URL).
+3. In Coolify, set the application's Advanced → Deployment → **Auto deploy** to **Manual deployments only**. Otherwise Coolify keeps deploying every push regardless of CI.
+4. Recommended: protect `master` and require the `Verify` status check with "Require branches to be up to date before merging", so nothing unverified can be merged.
+
+Notes:
+
+- The build step uses placeholder values for `NEXT_PUBLIC_CONVEX_URL` and `NEXT_PUBLIC_CONVEX_SITE_URL`. The build only needs them to be set; it does not call them.
+- The Node.js version in the workflow (22) should match the version Coolify builds with.
+- Convex functions and schema are deployed separately; this workflow does not deploy them.
+
 ## License
 
 LemonSpace is **source available**, not open source.
