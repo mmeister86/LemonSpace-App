@@ -3,6 +3,8 @@
  * Supports the Canvas editor workflow for node types. Preserve the boundary between React Flow interaction state, Convex persistence, and local optimistic state.
  */
 
+import { memo, type ComponentType } from "react";
+
 import ImageNode from "./nodes/image-node";
 import TextNode from "./nodes/text-node";
 import PromptNode from "./nodes/prompt-node";
@@ -38,6 +40,15 @@ import MixerNode from "./nodes/mixer-node";
 import CommentNode from "./nodes/comment-node";
 
 /**
+ * Wraps a node component in `React.memo`, so a node body only re-renders when
+ * its React Flow props change (not whenever the wrapper re-renders).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function memoNode<C extends ComponentType<any>>(component: C) {
+  return memo(component);
+}
+
+/**
  * Node-Type-Map für React Flow.
  *
  * WICHTIG: Diese Map MUSS außerhalb jeder React-Komponente definiert sein.
@@ -45,37 +56,37 @@ import CommentNode from "./nodes/comment-node";
  * re-rendert alle Nodes.
  */
 export const nodeTypes = {
-  image: ImageNode,
-  text: TextNode,
-  prompt: PromptNode,
-  "video-prompt": VideoPromptNode,
-  "ai-image": AiImageNode,
-  "ai-text": AiTextNode,
-  "ai-text-output": AiTextOutputNode,
-  "ai-video": AiVideoNode,
-  "bg-remove-output": BgRemoveOutputNode,
-  group: GroupNode,
-  frame: FrameNode,
-  note: NoteNode,
-  compare: CompareNode,
-  asset: AssetNode,
-  "asset-video": AssetVideoNode,
-  video: VideoNode,
-  curves: CurvesNode,
-  "color-adjust": ColorAdjustNode,
-  "light-adjust": LightAdjustNode,
-  "detail-adjust": DetailAdjustNode,
-  mask: MaskNode,
-  crop: CropNode,
-  "bg-remove": BgRemoveNode,
-  upscale: UpscaleNode,
-  "style-transfer": StyleTransferNode,
-  "face-restore": FaceRestoreNode,
-  "change-camera": ChangeCameraNode,
-  render: RenderNode,
-  agent: AgentNode,
-  mixer: MixerNode,
-  "agent-output": AgentOutputNode,
-  "instagram-post-mockup": InstagramPostMockupNode,
-  comment: CommentNode,
+  image: memoNode(ImageNode),
+  text: memoNode(TextNode),
+  prompt: memoNode(PromptNode),
+  "video-prompt": memoNode(VideoPromptNode),
+  "ai-image": memoNode(AiImageNode),
+  "ai-text": memoNode(AiTextNode),
+  "ai-text-output": memoNode(AiTextOutputNode),
+  "ai-video": memoNode(AiVideoNode),
+  "bg-remove-output": memoNode(BgRemoveOutputNode),
+  group: memoNode(GroupNode),
+  frame: memoNode(FrameNode),
+  note: memoNode(NoteNode),
+  compare: memoNode(CompareNode),
+  asset: memoNode(AssetNode),
+  "asset-video": memoNode(AssetVideoNode),
+  video: memoNode(VideoNode),
+  curves: memoNode(CurvesNode),
+  "color-adjust": memoNode(ColorAdjustNode),
+  "light-adjust": memoNode(LightAdjustNode),
+  "detail-adjust": memoNode(DetailAdjustNode),
+  mask: memoNode(MaskNode),
+  crop: memoNode(CropNode),
+  "bg-remove": memoNode(BgRemoveNode),
+  upscale: memoNode(UpscaleNode),
+  "style-transfer": memoNode(StyleTransferNode),
+  "face-restore": memoNode(FaceRestoreNode),
+  "change-camera": memoNode(ChangeCameraNode),
+  render: memoNode(RenderNode),
+  agent: memoNode(AgentNode),
+  mixer: memoNode(MixerNode),
+  "agent-output": memoNode(AgentOutputNode),
+  "instagram-post-mockup": memoNode(InstagramPostMockupNode),
+  comment: memoNode(CommentNode),
 } as const;

@@ -14,7 +14,7 @@ describe("comment node config", () => {
     const catalogEntry = NODE_CATALOG.find((entry) => entry.type === "comment");
     const template = CANVAS_NODE_TEMPLATES.find((entry) => entry.type === "comment");
 
-    expect(nodeTypes.comment).toBeTypeOf("function");
+    expect(nodeTypes.comment).toBeDefined();
     expect(catalogEntry).toMatchObject({
       type: "comment",
       label: "Kommentar",
