@@ -752,6 +752,7 @@
       "reconnected": "Verbindung wiederhergestellt",
       "connectionLostTitle": "Verbindung verloren",
       "connectionLostDesc": "Änderungen werden möglicherweise nicht gespeichert.",
+      "reloadingTitle": "Seite wird neu geladen…",
       "copiedToClipboard": "In Zwischenablage kopiert"
     },
     "dashboard": {
