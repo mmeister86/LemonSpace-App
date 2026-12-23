@@ -53,6 +53,12 @@ import {
 } from "@/components/canvas/canvas-connection-drop-menu";
 import { CanvasPlacementProvider } from "@/components/canvas/canvas-placement-context";
 import { CanvasGraphProvider } from "@/components/canvas/canvas-graph-context";
+import {
+  projectStableGraphEdges,
+  projectStableGraphNodes,
+  type GraphEdgeProjection,
+  type GraphNodeProjection,
+} from "@/components/canvas/canvas-graph-projection";
 import { CanvasPresetsProvider } from "@/components/canvas/canvas-presets-context";
 import {
   AssetBrowserTargetContext,
@@ -387,34 +393,34 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
     [assetBrowserTargetNodeId],
   );
 
-  const canvasGraphNodes = useMemo(
-    () =>
-      nodes.map((node) => ({
-        id: node.id,
-        type: node.type ?? "",
-        data: node.data,
-      })),
-    [nodes],
+  // Stable projections: derive from the previous projection during render
+  // (React's "adjust state while rendering" pattern) so unchanged graphs keep
+  // their identity across drag frames without writing refs during render.
+  const [canvasGraphNodes, setCanvasGraphNodes] = useState<GraphNodeProjection[]>(
+    [],
   );
+  const nextCanvasGraphNodes = useMemo(
+    () => projectStableGraphNodes(canvasGraphNodes, nodes),
+    [canvasGraphNodes, nodes],
+  );
+  if (nextCanvasGraphNodes !== canvasGraphNodes) {
+    setCanvasGraphNodes(nextCanvasGraphNodes);
+  }
 
-  const canvasGraphEdges = useMemo(
-    () =>
-      edges.map((edge) => ({
-        source: edge.source,
-        target: edge.target,
-        sourceHandle: edge.sourceHandle ?? undefined,
-        targetHandle: edge.targetHandle ?? undefined,
-        kind:
-          (edge.data as { kind?: string } | undefined)?.kind ??
-          (edge.className === "provenance" ? "provenance" : undefined),
-        className: edge.className ?? undefined,
-      })),
-    [edges],
+  const [canvasGraphEdges, setCanvasGraphEdges] = useState<GraphEdgeProjection[]>(
+    [],
   );
+  const nextCanvasGraphEdges = useMemo(
+    () => projectStableGraphEdges(canvasGraphEdges, edges),
+    [canvasGraphEdges, edges],
+  );
+  if (nextCanvasGraphEdges !== canvasGraphEdges) {
+    setCanvasGraphEdges(nextCanvasGraphEdges);
+  }
 
   useEffect(() => {
     if (firstOutputMarkedRef.current) return;
-    const hasCompletedOutput = canvasGraphNodes.some((node) => {
+    const hasCompletedOutput = nextCanvasGraphNodes.some((node) => {
       const data = node.data as Record<string, unknown> | undefined;
       const status = data?._status;
       const hasVisibleResult = Boolean(data?.url || data?.storageId || data?.body);
@@ -429,7 +435,7 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
     if (!hasCompletedOutput) return;
     firstOutputMarkedRef.current = true;
     markMilestone("firstOutput");
-  }, [canvasGraphNodes, markMilestone]);
+  }, [nextCanvasGraphNodes, markMilestone]);
 
   const favoriteProjection = useMemo(
     () =>
@@ -956,7 +962,10 @@ function CanvasInner({ canvasId }: CanvasInnerProps) {
             scissorsMode={scissorsMode}
             onInsertClick={handleEdgeInsertClick}
           >
-            <CanvasGraphProvider nodes={canvasGraphNodes} edges={canvasGraphEdges}>
+            <CanvasGraphProvider
+              nodes={nextCanvasGraphNodes}
+              edges={nextCanvasGraphEdges}
+            >
               <CollapsedNodeDrawerToolbarProvider>
                 <ReactFlow
                   style={edgeInsertReflowStyle}

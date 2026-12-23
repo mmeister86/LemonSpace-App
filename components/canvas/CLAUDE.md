@@ -44,6 +44,7 @@ app/(app)/canvas/[canvasId]/page.tsx
 | `canvas-favorites-visibility.ts` | Node-Favoriten-Sichtbarkeit und Persistierung |
 | `canvas-flow-reconciliation-helpers.ts` | Helper für Flow-Reconciliation (Server-State vs. Client-State) |
 | `canvas-graph-context.tsx` | React Context für Canvas-Graph-Zugang (Nodes, Edges) |
+| `canvas-graph-projection.ts` | Reine Helfer: projizieren RF-Nodes/Edges stabil (Identität bleibt bei Drag/Selection erhalten) für den Graph-Context |
 | `canvas-sync-context.tsx` | React Context für Canvas-Sync-Engine (Queue, Retry, Online-Status) |
 | `use-canvas-connections.ts` | Hook für Canvas-Connection-Management (Validierung, Creation) |
 | `use-canvas-drop.ts` | Hook für Drag-and-Drop auf den Canvas (Node-Erstellung bei Drop) |

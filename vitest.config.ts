@@ -12,6 +12,7 @@ export default defineConfig({
     include: [
       "tests/**/*.test.ts",
       "components/canvas/__tests__/canvas-helpers.test.ts",
+      "components/canvas/__tests__/canvas-graph-projection.test.ts",
       "components/canvas/__tests__/canvas-grouping-helpers.test.ts",
       "components/canvas/__tests__/canvas-dagre-layout.test.ts",
       "components/canvas/__tests__/default-edge.test.tsx",
