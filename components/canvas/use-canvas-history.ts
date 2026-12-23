@@ -216,6 +216,84 @@ function snapshotToEdges(snapshot: CanvasHistorySnapshot): RFEdge[] {
   }));
 }
 
+function transientNodeData(data: unknown): Record<string, unknown> {
+  if (!isRecord(data)) {
+    return {};
+  }
+
+  const transient: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (key.startsWith("_") || key === "retryCount") {
+      transient[key] = value;
+    }
+  }
+  return transient;
+}
+
+/**
+ * Applies a snapshot to the current React Flow nodes. A node whose snapshot
+ * entry is unchanged keeps its object, so it is not re-measured or re-mounted
+ * and none of its own effects (auto-resize, derived data saves) fire. A changed
+ * node keeps everything the snapshot does not carry (measured size, selection,
+ * transient data).
+ */
+function applySnapshotToNodes(currentNodes: RFNode[], target: CanvasHistorySnapshot): RFNode[] {
+  const currentById = new Map(currentNodes.map((node) => [node.id, node]));
+  const currentEntryKeyById = new Map(
+    normalizeCanvasHistorySnapshot(currentNodes, []).nodes.map((entry) => [
+      entry.id,
+      JSON.stringify(entry),
+    ]),
+  );
+  const fresh = snapshotToNodes(target);
+
+  return target.nodes.map((entry, index) => {
+    const existing = currentById.get(entry.id);
+    if (!existing) {
+      return fresh[index]!;
+    }
+    if (currentEntryKeyById.get(entry.id) === JSON.stringify(entry)) {
+      return existing;
+    }
+
+    const currentSize = nodeSize(existing);
+    const sizeChanged = currentSize.width !== entry.width || currentSize.height !== entry.height;
+    return {
+      ...existing,
+      type: entry.type,
+      position: { x: entry.positionX, y: entry.positionY },
+      data: {
+        ...transientNodeData(existing.data),
+        ...(isRecord(entry.data) ? entry.data : {}),
+      },
+      parentId: entry.parentId,
+      zIndex: entry.zIndex,
+      ...(sizeChanged
+        ? { style: { ...existing.style, width: entry.width, height: entry.height } }
+        : {}),
+    };
+  });
+}
+
+function applySnapshotToEdges(currentEdges: RFEdge[], target: CanvasHistorySnapshot): RFEdge[] {
+  const currentById = new Map(currentEdges.map((edge) => [edge.id, edge]));
+  const fresh = snapshotToEdges(target);
+
+  return fresh.map((edge) => {
+    const existing = currentById.get(edge.id);
+    if (
+      existing &&
+      existing.source === edge.source &&
+      existing.target === edge.target &&
+      (existing.sourceHandle ?? undefined) === edge.sourceHandle &&
+      (existing.targetHandle ?? undefined) === edge.targetHandle
+    ) {
+      return existing;
+    }
+    return edge;
+  });
+}
+
 function snapshotToConvexNodes(
   snapshot: CanvasHistorySnapshot,
   currentNodes: Doc<"nodes">[],
@@ -347,8 +425,8 @@ export function useCanvasHistory({
     ): Promise<CanvasHistorySnapshot> => {
       isApplyingRef.current = true;
       setIsRestoring(true);
-      setNodes(snapshotToNodes(target));
-      setEdges(snapshotToEdges(target));
+      setNodes((current) => applySnapshotToNodes(current, target));
+      setEdges((current) => applySnapshotToEdges(current, target));
       try {
         const maps = await restoreSnapshot({
           canvasId,
@@ -364,14 +442,14 @@ export function useCanvasHistory({
           })),
         });
         const remappedTarget = remapSnapshot(target, maps);
-        setNodes(snapshotToNodes(remappedTarget));
-        setEdges(snapshotToEdges(remappedTarget));
+        setNodes((current) => applySnapshotToNodes(current, remappedTarget));
+        setEdges((current) => applySnapshotToEdges(current, remappedTarget));
         setPast((currentPast) => remapStack(currentPast, maps));
         setFuture((currentFuture) => remapStack(currentFuture, maps));
         return remappedTarget;
       } catch (error) {
-        setNodes(snapshotToNodes(rollbackSnapshot));
-        setEdges(snapshotToEdges(rollbackSnapshot));
+        setNodes((current) => applySnapshotToNodes(current, rollbackSnapshot));
+        setEdges((current) => applySnapshotToEdges(current, rollbackSnapshot));
         throw error;
       } finally {
         setIsRestoring(false);

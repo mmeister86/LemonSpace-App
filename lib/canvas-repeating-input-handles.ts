@@ -504,7 +504,35 @@ export function assignDisplayHandlesToRepeatingInputEdges<TEdge extends Repeatin
       continue;
     }
 
-    edgeIndexes.slice(0, config.maxSlots).forEach((edgeIndex, slotIndex) => {
+    const slotEdgeIndexes = edgeIndexes.slice(0, config.maxSlots);
+    if (targetType === "mixer") {
+      // A mixer handle names a layer slot (`layer-in` is the base layer), so an
+      // edge keeps its own handle whatever the edge order is. Only an edge
+      // without a usable handle, or a duplicate, moves to the next free slot.
+      const takenHandles = new Set<string>();
+      const unplacedEdgeIndexes: number[] = [];
+      for (const edgeIndex of slotEdgeIndexes) {
+        const handle = normalizeMixerLayerHandle(edges[edgeIndex]?.targetHandle);
+        if (handle && !takenHandles.has(handle)) {
+          takenHandles.add(handle);
+          nextHandleByEdgeIndex.set(edgeIndex, handle);
+        } else {
+          unplacedEdgeIndexes.push(edgeIndex);
+        }
+      }
+      let freeSlotIndex = 0;
+      for (const edgeIndex of unplacedEdgeIndexes) {
+        while (takenHandles.has(buildMixerLayerHandleId(freeSlotIndex))) {
+          freeSlotIndex += 1;
+        }
+        const handle = buildMixerLayerHandleId(freeSlotIndex);
+        takenHandles.add(handle);
+        nextHandleByEdgeIndex.set(edgeIndex, handle);
+      }
+      continue;
+    }
+
+    slotEdgeIndexes.forEach((edgeIndex, slotIndex) => {
       nextHandleByEdgeIndex.set(
         edgeIndex,
         buildRepeatingInputHandleId(config.baseHandleId, slotIndex),

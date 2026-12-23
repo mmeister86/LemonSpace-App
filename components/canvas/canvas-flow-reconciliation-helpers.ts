@@ -405,8 +405,11 @@ function preserveIncomingRuntimeNodeData(
   incoming: Record<string, unknown>,
   next: Record<string, unknown>,
 ): void {
+  // Copy by key presence, not by value: convexNodeToRF sets `_statusMessage`
+  // even when it is undefined, and a missing key would make the pinned data
+  // never compare equal to the incoming data, so the pin would never release.
   for (const key of CLIENT_RUNTIME_NODE_DATA_KEYS) {
-    if (next[key] === undefined && incoming[key] !== undefined) {
+    if (next[key] === undefined && Object.hasOwn(incoming, key)) {
       next[key] = incoming[key];
     }
   }

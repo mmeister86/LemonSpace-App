@@ -711,6 +711,38 @@ describe("canvas repeating input handles", () => {
     ]);
   });
 
+  it("keeps each mixer edge on its own layer handle regardless of edge order", () => {
+    const edges = assignDisplayHandlesToRepeatingInputEdges(
+      [
+        { id: "edge-overlay", source: "text-1", target: "mixer-1", targetHandle: "layer-in-2" },
+        { id: "edge-base", source: "image-1", target: "mixer-1", targetHandle: "layer-in" },
+      ],
+      nodeTypeById,
+    );
+
+    expect(edges.map((edge) => [edge.id, edge.targetHandle])).toEqual([
+      ["edge-overlay", "layer-in-2"],
+      ["edge-base", "layer-in"],
+    ]);
+  });
+
+  it("maps legacy mixer handles and moves a duplicate to the next free layer handle", () => {
+    const edges = assignDisplayHandlesToRepeatingInputEdges(
+      [
+        { id: "edge-overlay", source: "text-1", target: "mixer-1", targetHandle: "overlay" },
+        { id: "edge-base", source: "image-1", target: "mixer-1", targetHandle: "base" },
+        { id: "edge-duplicate", source: "image-2", target: "mixer-1", targetHandle: "layer-in" },
+      ],
+      nodeTypeById,
+    );
+
+    expect(edges.map((edge) => [edge.id, edge.targetHandle])).toEqual([
+      ["edge-overlay", "layer-in-2"],
+      ["edge-base", "layer-in"],
+      ["edge-duplicate", "layer-in-3"],
+    ]);
+  });
+
   it("omits the free mixer handle once eight layers are connected", () => {
     const handles = resolveVisibleRepeatingInputHandles({
       nodeType: "mixer",
