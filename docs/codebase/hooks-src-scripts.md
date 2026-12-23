@@ -8,6 +8,7 @@ Diese Seite dokumentiert kleinere, aber wiederverwendbare Bereiche außerhalb de
 
 | Datei | Verantwortung |
 |-------|---------------|
+| `hooks/use-billing-redirect.ts` | Weiterleitung zu Stripe-Checkout und Kundenportal inkl. Ladezustand und Fehlermeldung. |
 | `hooks/use-auth-query.ts` | Wrapper um Convex `useQuery`, der auth-required Queries bis zur Auth-Bereitschaft skippt. |
 | `hooks/use-centered-flow-node-position.ts` | Berechnet neue React-Flow-Node-Positionen im Viewport-Zentrum. |
 | `hooks/use-debounced-callback.ts` | Debounce Hook für teure Canvas-/Mutation-/Snapshot-Operationen. |

@@ -120,7 +120,8 @@ Die Testlandschaft ist Vitest-basiert und deckt pure Libraries, Convex-Helfer, C
 | `tests/convex/media-archive.test.ts` | Convex Media Archive Mutations. |
 | `tests/convex/openrouter-structured-output.test.ts` | Structured Output via OpenRouter. |
 | `tests/convex/openrouter.test.ts` | OpenRouter Request Body/Response Parsing. |
-| `tests/convex/polar-utils.test.ts` | Polar Utility Idempotency. |
+| `tests/convex/billing.test.ts` | Credits pro Rechnung, einmalige Buchung, Erstattungen, Abo-Status. |
+| `tests/convex/stripe-webhooks.test.ts` | Zuordnung von Stripe-Events zu Buchungen. |
 | `tests/convex/canvas-graph-query.test.ts` | Canvas Graph Query. |
 | `tests/convex/batch-validation-utils.test.ts` | Batch Validation. |
 | `tests/convex/edges-create.test.ts` | Edge Creation und Replacement. |

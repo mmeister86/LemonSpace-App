@@ -6,16 +6,13 @@
  */
 
 import { useAuthQuery } from "@/hooks/use-auth-query";
-import { useTranslations } from "next-intl";
 import { ExternalLink } from "lucide-react";
-import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
-import { authClient } from "@/lib/auth-client";
-import { normalizeTier, TIER_MONTHLY_CREDITS } from "@/lib/polar-products";
-import { toast } from "@/lib/toast";
+import { useBillingRedirect } from "@/hooks/use-billing-redirect";
+import { normalizeTier, TIER_MONTHLY_CREDITS } from "@/lib/billing-products";
 
 const TIER_LABELS: Record<keyof typeof TIER_MONTHLY_CREDITS, string> = {
   free: "Free",
@@ -25,8 +22,7 @@ const TIER_LABELS: Record<keyof typeof TIER_MONTHLY_CREDITS, string> = {
 };
 
 export function ManageSubscription() {
-  const t = useTranslations('toasts');
-  const [liveMessage, setLiveMessage] = useState("");
+  const { canRedirect, liveMessage, openPortal } = useBillingRedirect();
   const subscription = useAuthQuery(api.credits.getSubscription);
   const tier = normalizeTier(subscription?.tier);
 
@@ -46,7 +42,7 @@ export function ManageSubscription() {
         <p className="mt-1 text-sm text-muted-foreground">
           {TIER_MONTHLY_CREDITS[tier].toLocaleString("de-DE")} Credits / month
           {subscription?.currentPeriodEnd ? (
-            <> · renews {new Date(subscription.currentPeriodEnd).toLocaleDateString("de-DE")}</>
+            <> · {subscription.cancelAtPeriodEnd ? "ends" : "renews"} {new Date(subscription.currentPeriodEnd).toLocaleDateString("de-DE")}</>
           ) : null}
         </p>
       </div>
@@ -54,14 +50,8 @@ export function ManageSubscription() {
       {tier !== "free" && (
         <Button
           variant="outline"
-          onClick={() => {
-            setLiveMessage(t('billing.openingPortalTitle'));
-            toast.info(
-              t('billing.openingPortalTitle'),
-              t('billing.openingPortalDesc'),
-            );
-            void authClient.customer.portal();
-          }}
+          disabled={!canRedirect}
+          onClick={() => void openPortal()}
         >
           <ExternalLink className="mr-2 h-4 w-4" />
           Manage

@@ -38,7 +38,7 @@ Geteilte Hilfsfunktionen, Typ-Definitionen und Konfiguration. Keine React-Kompon
 | `toast-messages.ts` | Typisierte Toast-Message-Definitionen (`msg`, `CanvasNodeDeleteBlockReason`) |
 | `ai-errors.ts` | Error-Kategorisierung und User-facing Fehlermeldungen |
 | `pexels-types.ts` | TypeScript-Typen für Pexels-API-Responses |
-| `polar-products.ts` | Polar.sh Produkt-IDs und Tier-Mapping |
+| `billing-products.ts` | Katalog der Pläne und Credit-Pakete (Preis, Credits); Quelle für UI, Buchung und Stripe-Setup |
 | `rate-limit.ts` | Rate-Limiting-Utilities (Redis-backed) |
 | `redis.ts` | Redis-Client-Initialisierung |
 | `topup-calculator.ts` | Bonus-Staffel-Berechnung für Credit-Top-Ups |
