@@ -325,4 +325,32 @@ describe("credits.listActivity", () => {
 
     expect(rangeOps).toEqual([{ op: "eq", field: "userId", value: "user_1" }]);
   });
+
+  it("does not send an inverted time range to the index", async () => {
+    vi.mocked(optionalAuth).mockResolvedValue({ userId: "user_1" } as never);
+    const rangeOps: RangeOp[] = [];
+    const transactions: MockCreditTransaction[] = [
+      {
+        _id: "tx_1",
+        _creationTime: Date.UTC(2026, 3, 9, 10),
+        userId: "user_1",
+        amount: -1,
+        type: "usage",
+        status: "committed",
+        description: "Usage",
+      },
+    ];
+
+    const result = await runListActivity(createListActivityCtx(transactions, rangeOps), {
+      page: 1,
+      dateRange: "custom",
+      startDate: "2026-04-10",
+      endDate: "2026-04-09",
+      sortBy: "date",
+      sortDirection: "desc",
+    });
+
+    expect(rangeOps).toEqual([{ op: "eq", field: "userId", value: "user_1" }]);
+    expect(result).toMatchObject({ totalCount: 0, items: [] });
+  });
 });

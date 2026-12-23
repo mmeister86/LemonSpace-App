@@ -516,6 +516,10 @@ export const listActivity = query({
         const owned = q.eq("userId", user.userId);
         const { startMs, endMs } = dateBounds;
         if (startMs !== null && endMs !== null) {
+          if (startMs > endMs) {
+            // Inverted range: leave the index unbounded; the JS filter yields no rows.
+            return owned;
+          }
           return owned.gte("_creationTime", startMs).lte("_creationTime", endMs);
         }
         if (startMs !== null) {
