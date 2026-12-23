@@ -4,6 +4,11 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  areEdgeListsEqual,
+  selectConnectedEdges,
+} from "@/components/canvas/nodes/connected-edges-selector";
+
 const mocks = vi.hoisted(() => ({
   queueNodeDataUpdate: vi.fn(async () => undefined),
   queueNodeResize: vi.fn(async () => undefined),
@@ -1195,5 +1200,26 @@ describe("canvas node metadata helpers", () => {
       isCollapsed: true,
       expandedSize: { width: 320, height: 660 },
     });
+  });
+});
+
+describe("connected edge selection", () => {
+  const edge = (id: string, source: string, target: string) => ({ id, source, target });
+
+  it("selects only edges connected to this node", () => {
+    const mine = edge("e1", "node-1", "node-2");
+    const other = edge("e2", "node-3", "node-4");
+    const select = selectConnectedEdges("node-1");
+
+    const before = select({ edges: [mine, other] });
+    expect(before).toEqual([mine]);
+
+    // Edge array replaced, unrelated edge swapped: connected edges unchanged.
+    const afterUnrelated = select({ edges: [mine, edge("e2", "node-3", "node-5")] });
+    expect(areEdgeListsEqual(before, afterUnrelated)).toBe(true);
+
+    // New edge connected to this node: lists differ.
+    const afterAdded = select({ edges: [mine, other, edge("e3", "node-6", "node-1")] });
+    expect(areEdgeListsEqual(before, afterAdded)).toBe(false);
   });
 });

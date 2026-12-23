@@ -41,6 +41,7 @@ import {
   readNodeFavorite,
 } from "@/lib/canvas-node-favorite";
 import { NodeErrorBoundary } from "./node-error-boundary";
+import { areEdgeListsEqual, selectConnectedEdges } from "./connected-edges-selector";
 import { NodeActionRow, type NodeToolbarAction } from "./node-action-row";
 export type { NodeToolbarAction } from "./node-action-row";
 
@@ -290,7 +291,7 @@ export default function BaseNodeWrapper({
   const nodeId = useNodeId();
   const { getNode } = useReactFlow();
   const updateNodeInternals = useUpdateNodeInternals();
-  const edges = useStore((store) => store.edges);
+  const edges = useStore(selectConnectedEdges(nodeId), areEdgeListsEqual);
   const { queueNodeResize } = useCanvasSync();
   const queueNodeResizeRef = useRef(queueNodeResize);
   useEffect(() => {
