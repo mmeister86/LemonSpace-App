@@ -2,6 +2,7 @@
   "name": "webapp",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@12.30.1",
   "scripts": {
     "dev": "NEXT_DEV_SUPPRESS_HYDRATION=1 next dev",
     "dev:strict": "next dev",
