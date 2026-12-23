@@ -5,7 +5,7 @@
  * Reusable client hook for use dashboard media preview urls. Keep side effects explicit and expose a stable typed return shape for consuming components.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "convex/react";
 
 import { api } from "@/convex/_generated/api";
@@ -27,6 +27,15 @@ export function useDashboardMediaPreviewUrls(
   const mediaPreviewStorageIds = useMemo(() => {
     return collectMediaStorageIdsForResolution(mediaPreview ?? []);
   }, [mediaPreview]);
+  // Re-resolve only when the set of ids changes, not on every snapshot update.
+  const storageIdsKey = useMemo(
+    () => [...mediaPreviewStorageIds].sort().join("\n"),
+    [mediaPreviewStorageIds],
+  );
+  const storageIdsRef = useRef(mediaPreviewStorageIds);
+  useEffect(() => {
+    storageIdsRef.current = mediaPreviewStorageIds;
+  }, [mediaPreviewStorageIds]);
   const [urlMap, setUrlMap] = useState<Record<string, string | undefined>>({});
   const [isResolving, setIsResolving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,14 +44,10 @@ export function useDashboardMediaPreviewUrls(
     let isCancelled = false;
 
     async function run() {
-      if (snapshot === undefined) {
-        setUrlMap({});
-        setError(null);
-        setIsResolving(false);
-        return;
-      }
+      // An undefined snapshot yields no ids, so it takes the empty branch.
+      const storageIds = storageIdsRef.current;
 
-      if (mediaPreviewStorageIds.length === 0) {
+      if (storageIds.length === 0) {
         setUrlMap({});
         setError(null);
         setIsResolving(false);
@@ -53,7 +58,7 @@ export function useDashboardMediaPreviewUrls(
       setError(null);
 
       try {
-        const resolved = await resolveMediaPreviewUrls({ storageIds: mediaPreviewStorageIds });
+        const resolved = await resolveMediaPreviewUrls({ storageIds });
         if (isCancelled) {
           return;
         }
@@ -76,7 +81,7 @@ export function useDashboardMediaPreviewUrls(
     return () => {
       isCancelled = true;
     };
-  }, [errorFallback, mediaPreviewStorageIds, resolveMediaPreviewUrls, snapshot]);
+  }, [errorFallback, storageIdsKey, resolveMediaPreviewUrls]);
 
   return { urlMap, isResolving, error };
 }
