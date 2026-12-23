@@ -35,7 +35,12 @@ type ListActivityArgs = {
   sortDirection: "asc" | "desc";
 };
 
-function createListActivityCtx(transactions: MockCreditTransaction[]) {
+type RangeOp = { op: string; field: string; value: unknown };
+
+function createListActivityCtx(
+  transactions: MockCreditTransaction[],
+  rangeOps: RangeOp[] = [],
+) {
   return {
     db: {
       query: vi.fn((table: string) => {
@@ -53,14 +58,27 @@ function createListActivityCtx(transactions: MockCreditTransaction[]) {
               const queryBuilder = {
                 eq(field: string, value: unknown) {
                   clauses.push({ field, value });
+                  rangeOps.push({ op: "eq", field, value });
+                  return this;
+                },
+                gte(field: string, value: unknown) {
+                  rangeOps.push({ op: "gte", field, value });
+                  return this;
+                },
+                lte(field: string, value: unknown) {
+                  rangeOps.push({ op: "lte", field, value });
                   return this;
                 },
               };
 
               apply(queryBuilder);
               const ownerId = clauses.find((clause) => clause.field === "userId")?.value;
+              const lower = rangeOps.find((op) => op.op === "gte")?.value as number | undefined;
+              const upper = rangeOps.find((op) => op.op === "lte")?.value as number | undefined;
               const filtered = transactions
                 .filter((transaction) => transaction.userId === ownerId)
+                .filter((transaction) => lower === undefined || transaction._creationTime >= lower)
+                .filter((transaction) => upper === undefined || transaction._creationTime <= upper)
                 .sort((left, right) => right._creationTime - left._creationTime);
 
               return {
@@ -238,5 +256,73 @@ describe("credits.listActivity", () => {
       "tx_4",
       "tx_3",
     ]);
+  });
+
+  it("bounds the query by the requested date range", async () => {
+    vi.mocked(optionalAuth).mockResolvedValue({ userId: "user_1" } as never);
+    const rangeOps: RangeOp[] = [];
+    const startMs = Date.UTC(2026, 3, 9);
+    const endMs = Date.UTC(2026, 3, 10, 23, 59, 59, 999);
+    const transactions: MockCreditTransaction[] = [
+      { _id: "before", _creationTime: startMs - 1 },
+      { _id: "at_start", _creationTime: startMs },
+      { _id: "at_end", _creationTime: endMs },
+      { _id: "after", _creationTime: endMs + 1 },
+    ].map((base) => ({
+      ...base,
+      userId: "user_1",
+      amount: -1,
+      type: "usage" as const,
+      status: "committed" as const,
+      description: "Usage",
+    }));
+
+    const result = await runListActivity(createListActivityCtx(transactions, rangeOps), {
+      page: 1,
+      dateRange: "custom",
+      startDate: "2026-04-09",
+      endDate: "2026-04-10",
+      sortBy: "date",
+      sortDirection: "desc",
+    });
+
+    expect(rangeOps).toEqual([
+      { op: "eq", field: "userId", value: "user_1" },
+      { op: "gte", field: "_creationTime", value: startMs },
+      { op: "lte", field: "_creationTime", value: endMs },
+    ]);
+    expect((result as { items: MockCreditTransaction[] }).items.map((item) => item._id)).toEqual([
+      "at_end",
+      "at_start",
+    ]);
+  });
+
+  it("applies only the lower bound for open-ended ranges", async () => {
+    vi.mocked(optionalAuth).mockResolvedValue({ userId: "user_1" } as never);
+    const rangeOps: RangeOp[] = [];
+
+    await runListActivity(createListActivityCtx([], rangeOps), {
+      page: 1,
+      dateRange: "7d",
+      sortBy: "date",
+      sortDirection: "desc",
+    });
+
+    expect(rangeOps.map((op) => op.op)).toEqual(["eq", "gte"]);
+    expect(rangeOps[1].field).toBe("_creationTime");
+  });
+
+  it("applies no time bound for dateRange all", async () => {
+    vi.mocked(optionalAuth).mockResolvedValue({ userId: "user_1" } as never);
+    const rangeOps: RangeOp[] = [];
+
+    await runListActivity(createListActivityCtx([], rangeOps), {
+      page: 1,
+      dateRange: "all",
+      sortBy: "date",
+      sortDirection: "desc",
+    });
+
+    expect(rangeOps).toEqual([{ op: "eq", field: "userId", value: "user_1" }]);
   });
 });

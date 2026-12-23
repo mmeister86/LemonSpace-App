@@ -92,7 +92,7 @@ Alle Node-Typen werden über Validators definiert: `phase1NodeTypeValidator`, `n
 
 **`creditBalances`** — Pro User: `balance`, `reserved`, `monthlyAllocation`. `available = balance - reserved` (computed, nicht gespeichert).
 
-**`creditTransactions`** — Jede Credit-Bewegung. Types: `subscription | topup | usage | reservation | refund`. Status: `committed | reserved | released | failed`. Optionale Felder: `provider` (`openrouter` | `freepik`), `videoMeta` (`model`, `durationSeconds`, `hasAudio`). `credits.listActivity` liefert den lokal cachebaren Rohdatensatz für `/dashboard/usage`; Filter, Sortierung und Pagination passieren dort clientseitig.
+**`creditTransactions`** — Jede Credit-Bewegung. Types: `subscription | topup | usage | reservation | refund`. Status: `committed | reserved | released | failed`. Optionale Felder: `provider` (`openrouter` | `freepik`), `videoMeta` (`model`, `durationSeconds`, `hasAudio`). `credits.listActivity` liefert den lokal cachebaren Rohdatensatz für `/dashboard/usage`; Filter, Sortierung und Pagination passieren dort clientseitig. Die Queries `credits.listActivity` (Datumsbereich), `credits.getUsageStats` und `dashboard.getSnapshot` (Monatsbeginn) begrenzen das Lesen per Index-Range auf `_creationTime` (`gte`/`lte` direkt nach den Equality-Feldern); die JS-Filter bleiben als Absicherung bestehen.
 
 **`subscriptions`** — Aktive Subscription. Tier: `free | starter | pro | max | business`. Feld `cancelAtPeriodEnd` markiert zum Periodenende gekündigte Subscriptions. Legacy-Felder `lemonSqueezySubscriptionId` und `lemonSqueezyCustomerId` existieren für Abwärtskompatibilität.
 

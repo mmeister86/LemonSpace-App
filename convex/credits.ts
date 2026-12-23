@@ -505,17 +505,30 @@ export const listActivity = query({
       };
     }
 
-    const transactions = await ctx.db
-      .query("creditTransactions")
-      .withIndex("by_user", (q) => q.eq("userId", user.userId))
-      .order("desc")
-      .collect();
-
     const dateBounds = getActivityDateBounds(
       args.dateRange,
       args.startDate,
       args.endDate,
     );
+    const transactions = await ctx.db
+      .query("creditTransactions")
+      .withIndex("by_user", (q) => {
+        const owned = q.eq("userId", user.userId);
+        const { startMs, endMs } = dateBounds;
+        if (startMs !== null && endMs !== null) {
+          return owned.gte("_creationTime", startMs).lte("_creationTime", endMs);
+        }
+        if (startMs !== null) {
+          return owned.gte("_creationTime", startMs);
+        }
+        if (endMs !== null) {
+          return owned.lte("_creationTime", endMs);
+        }
+        return owned;
+      })
+      .order("desc")
+      .collect();
+
     const dateFiltered = transactions.filter((transaction) =>
       transactionMatchesDateRange(transaction, dateBounds),
     );
@@ -714,7 +727,10 @@ export const getUsageStats = query({
     const transactions = await ctx.db
       .query("creditTransactions")
       .withIndex("by_user_type", (q) =>
-        q.eq("userId", user.userId).eq("type", "usage")
+        q
+          .eq("userId", user.userId)
+          .eq("type", "usage")
+          .gte("_creationTime", monthStart)
       )
       .order("desc")
       .collect();

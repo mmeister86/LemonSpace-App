@@ -244,6 +244,8 @@ export const getSnapshot = query({
       };
     }
 
+    const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+
     const [balanceRow, subscriptionRow, usageTransactions, recentTransactionsRaw, canvases, mediaArchiveRows] =
       await Promise.all([
         ctx.db
@@ -257,7 +259,9 @@ export const getSnapshot = query({
           .first(),
         ctx.db
           .query("creditTransactions")
-          .withIndex("by_user_type", (q) => q.eq("userId", user.userId).eq("type", "usage"))
+          .withIndex("by_user_type", (q) =>
+            q.eq("userId", user.userId).eq("type", "usage").gte("_creationTime", monthStart),
+          )
           .order("desc")
           .collect(),
         ctx.db
@@ -283,7 +287,6 @@ export const getSnapshot = query({
     }
 
     const tier = normalizeBillingTier(subscriptionRow?.tier);
-    const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
     let monthlyUsage = 0;
     let totalGenerations = 0;
 
