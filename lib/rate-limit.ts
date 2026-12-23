@@ -49,6 +49,13 @@ async function getRedisClient(): Promise<RedisClient> {
   return (await import("./redis")).redis;
 }
 
+// INCR, set the window on the first hit and read the TTL in one round trip.
+const INCR_WITH_TTL_SCRIPT = `
+local count = redis.call('INCR', KEYS[1])
+if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
+return {count, redis.call('TTL', KEYS[1])}
+`;
+
 function hashIdentity(value: string): string {
   return createHash("sha256").update(value).digest("hex").slice(0, 32);
 }
@@ -140,12 +147,20 @@ export async function applyRateLimit(args: {
 
   try {
     const redis = await getRedisClient();
-    const count = await redis.incr(key);
-    if (count === 1) {
-      await redis.expire(key, args.policy.windowSeconds);
+    const result: unknown = await redis.eval(
+      INCR_WITH_TTL_SCRIPT,
+      1,
+      key,
+      args.policy.windowSeconds,
+    );
+    if (
+      !Array.isArray(result) ||
+      result.length !== 2 ||
+      !result.every((value) => typeof value === "number" && Number.isFinite(value))
+    ) {
+      throw new Error("Unexpected rate limit script result");
     }
-
-    const ttl = await redis.ttl(key);
+    const [count, ttl] = result as [number, number];
     const resetSeconds = ttl > 0 ? ttl : args.policy.windowSeconds;
     const remaining = Math.max(0, args.policy.limit - count);
     const limited = count > args.policy.limit;

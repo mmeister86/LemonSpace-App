@@ -9,13 +9,15 @@ import {
 } from "@/lib/rate-limit";
 
 const redisMocks = vi.hoisted(() => ({
-  incr: vi.fn<() => Promise<number>>(),
-  expire: vi.fn<() => Promise<number>>(),
-  ttl: vi.fn<() => Promise<number>>(),
+  eval: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  incr: vi.fn(),
+  expire: vi.fn(),
+  ttl: vi.fn(),
 }));
 
 vi.mock("@/lib/redis", () => ({
   redis: {
+    eval: redisMocks.eval,
     incr: redisMocks.incr,
     expire: redisMocks.expire,
     ttl: redisMocks.ttl,
@@ -31,8 +33,6 @@ describe("Redis rate limiting", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("NODE_ENV", "production");
-    redisMocks.expire.mockResolvedValue(1);
-    redisMocks.ttl.mockResolvedValue(42);
   });
 
   afterEach(() => {
@@ -40,7 +40,7 @@ describe("Redis rate limiting", () => {
   });
 
   it("allows requests under the policy limit and reports remaining quota", async () => {
-    redisMocks.incr.mockResolvedValue(3);
+    redisMocks.eval.mockResolvedValue([3, 42]);
 
     const decision = await applyRateLimit({
       policy: RATE_LIMIT_POLICIES["auth:get"],
@@ -55,11 +55,10 @@ describe("Redis rate limiting", () => {
       resetSeconds: 42,
       key: expect.stringMatching(/^rl:v1:auth:get:ip:/),
     });
-    expect(redisMocks.expire).not.toHaveBeenCalled();
   });
 
-  it("sets the window expiry for the first hit", async () => {
-    redisMocks.incr.mockResolvedValue(1);
+  it("uses a single redis call per check", async () => {
+    redisMocks.eval.mockResolvedValue([1, 60]);
 
     await applyRateLimit({
       policy: RATE_LIMIT_POLICIES["ai-stream:text"],
@@ -67,12 +66,59 @@ describe("Redis rate limiting", () => {
       userId: "user-1",
     });
 
-    expect(redisMocks.expire).toHaveBeenCalledWith(expect.stringContaining("rl:v1:ai-stream:text:user:"), 60);
+    expect(redisMocks.eval).toHaveBeenCalledTimes(1);
+    expect(redisMocks.eval).toHaveBeenCalledWith(
+      expect.stringContaining("INCR"),
+      1,
+      expect.stringContaining("rl:v1:ai-stream:text:user:"),
+      60,
+    );
+    expect(redisMocks.incr).not.toHaveBeenCalled();
+    expect(redisMocks.expire).not.toHaveBeenCalled();
+    expect(redisMocks.ttl).not.toHaveBeenCalled();
+  });
+
+  it("maps the script result to the decision", async () => {
+    const policy = RATE_LIMIT_POLICIES["auth:get"];
+    const request = requestWithHeaders({ "x-forwarded-for": "203.0.113.17" });
+
+    redisMocks.eval.mockResolvedValueOnce([3, 42]);
+    await expect(applyRateLimit({ policy, request })).resolves.toMatchObject({
+      allowed: true,
+      remaining: 57,
+      resetSeconds: 42,
+    });
+
+    redisMocks.eval.mockResolvedValueOnce([61, 42]);
+    await expect(applyRateLimit({ policy, request })).resolves.toMatchObject({
+      limited: true,
+      allowed: false,
+      remaining: 0,
+      retryAfterSeconds: 42,
+    });
+
+    redisMocks.eval.mockResolvedValueOnce([2, -1]);
+    await expect(applyRateLimit({ policy, request })).resolves.toMatchObject({
+      resetSeconds: policy.windowSeconds,
+    });
+  });
+
+  it("allows the request when the script returns an unexpected shape", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    for (const bad of ["OK", [1], [1, "x"], [Number.NaN, 5], null]) {
+      redisMocks.eval.mockResolvedValueOnce(bad);
+      const decision = await applyRateLimit({
+        policy: RATE_LIMIT_POLICIES["auth:get"],
+        request: requestWithHeaders({ "x-forwarded-for": "203.0.113.18" }),
+      });
+      expect(decision).toMatchObject({ allowed: true, limited: false, redisError: true });
+    }
+    warn.mockRestore();
   });
 
   it("rejects requests over the policy limit with retry metadata", async () => {
-    redisMocks.incr.mockResolvedValue(21);
-    redisMocks.ttl.mockResolvedValue(180);
+    redisMocks.eval.mockResolvedValue([21, 180]);
 
     const decision = await applyRateLimit({
       policy: RATE_LIMIT_POLICIES["auth:post"],
@@ -137,7 +183,7 @@ describe("Redis rate limiting", () => {
 
   it("fails open when Redis throws and logs without leaking internals", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    redisMocks.incr.mockRejectedValue(new Error("redis password=secret timeout"));
+    redisMocks.eval.mockRejectedValue(new Error("redis password=secret timeout"));
 
     const decision = await applyRateLimit({
       policy: RATE_LIMIT_POLICIES["pexels-video:get"],
@@ -170,7 +216,7 @@ describe("Redis rate limiting", () => {
       bypassed: true,
       bypassReason: "non-production",
     });
-    expect(redisMocks.incr).not.toHaveBeenCalled();
+    expect(redisMocks.eval).not.toHaveBeenCalled();
   });
 
   it("bypasses enforcement for localhost even when running a production build locally", async () => {
@@ -185,7 +231,7 @@ describe("Redis rate limiting", () => {
       bypassed: true,
       bypassReason: "localhost",
     });
-    expect(redisMocks.incr).not.toHaveBeenCalled();
+    expect(redisMocks.eval).not.toHaveBeenCalled();
   });
 
   it("bypasses enforcement for IPv6 localhost", async () => {
@@ -200,7 +246,7 @@ describe("Redis rate limiting", () => {
       bypassed: true,
       bypassReason: "localhost",
     });
-    expect(redisMocks.incr).not.toHaveBeenCalled();
+    expect(redisMocks.eval).not.toHaveBeenCalled();
   });
 
   it("creates safe 429 responses without internal details", async () => {
