@@ -398,6 +398,10 @@ Performance-optimierte Query, die Nodes und Edges für einen Canvas in einem ein
 - Delegiert an `loadCanvasGraph`
 - Loggt bei langsamer Ausführung (`PERFORMANCE_LOG_THRESHOLD_MS = 250`)
 
+**`restoreSnapshot` (mutation, public):**
+- Undo/Redo-Restore. Bereits geladene Canvas-Nodes/-Edges werden per Map aufgelöst (kein `ctx.db.get` pro Node); nur unbekannte Node-IDs laufen über `assertExistingNodeBelongsToCanvas`.
+- Patcht Nodes/Edges nur, wenn sich ein Feld gegenüber dem Snapshot unterscheidet (`data` via `isJsonDeepEqual` aus `lib/json-deep-equal.ts`); der Canvas-`updatedAt`-Patch bleibt immer.
+
 **Frontend-Integration:** Der Canvas nutzt diese Query über `canvas-graph-query-cache.ts` (Optimistic Store Helper).
 
 ---

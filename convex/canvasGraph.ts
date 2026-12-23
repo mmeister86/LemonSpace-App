@@ -13,6 +13,7 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
+import { isJsonDeepEqual } from "../lib/json-deep-equal";
 import { requireAuth } from "./helpers";
 import { nodeTypeValidator } from "./node_type_validator";
 
@@ -146,19 +147,6 @@ async function assertExistingNodeBelongsToCanvas(
   return node._id;
 }
 
-async function assertExistingEdgeBelongsToCanvas(
-  ctx: MutationCtx,
-  edgeId: string,
-  canvasId: Id<"canvases">,
-): Promise<Id<"edges"> | null> {
-  const edge = await ctx.db.get(edgeId as Id<"edges">);
-  if (!edge) return null;
-  if (edge.canvasId !== canvasId) {
-    throw new Error("Snapshot edge belongs to another canvas");
-  }
-  return edge._id;
-}
-
 export const restoreSnapshot = mutation({
   args: {
     canvasId: v.id("canvases"),
@@ -187,19 +175,26 @@ export const restoreSnapshot = mutation({
       throw new Error("Snapshot contains duplicate ids");
     }
 
+    // Docs loaded through the by_canvas index belong to this canvas by
+    // construction, so they need no extra ctx.db.get ownership check.
+    const currentNodeById = new Map(
+      currentNodes.map((node) => [node._id as string, node]),
+    );
+    const currentEdgeById = new Map(
+      currentEdges.map((edge) => [edge._id as string, edge]),
+    );
+
     const nodeIdBySnapshotId = new Map<string, Id<"nodes">>();
     for (const node of nodes) {
-      const existingId = await assertExistingNodeBelongsToCanvas(
-        ctx,
-        node.id,
-        canvasId,
-      );
+      const currentNode = currentNodeById.get(node.id);
+      const existingId = currentNode
+        ? currentNode._id
+        : await assertExistingNodeBelongsToCanvas(ctx, node.id, canvasId);
       if (existingId) {
         nodeIdBySnapshotId.set(node.id, existingId);
       }
     }
 
-    const currentEdgeIds = new Set(currentEdges.map((edge) => edge._id as string));
     for (const edge of currentEdges) {
       if (!targetEdgeIds.has(edge._id as string)) {
         await ctx.db.delete(edge._id);
@@ -241,13 +236,29 @@ export const restoreSnapshot = mutation({
         throw new Error("Snapshot parent node could not be restored");
       }
 
+      const data = remapNodeDataReferences(node.data, nodeIdBySnapshotId);
+      const currentNode = currentNodeById.get(node.id);
+      if (
+        currentNode &&
+        currentNode.type === node.type &&
+        currentNode.positionX === node.positionX &&
+        currentNode.positionY === node.positionY &&
+        currentNode.width === node.width &&
+        currentNode.height === node.height &&
+        currentNode.parentId === parentId &&
+        currentNode.zIndex === node.zIndex &&
+        isJsonDeepEqual(currentNode.data, data)
+      ) {
+        continue;
+      }
+
       await ctx.db.patch(nodeId, {
         type: node.type,
         positionX: node.positionX,
         positionY: node.positionY,
         width: node.width,
         height: node.height,
-        data: remapNodeDataReferences(node.data, nodeIdBySnapshotId),
+        data,
         parentId,
         zIndex: node.zIndex,
       });
@@ -255,15 +266,9 @@ export const restoreSnapshot = mutation({
 
     const edgeIdBySnapshotId = new Map<string, Id<"edges">>();
     for (const edge of edges) {
-      if (currentEdgeIds.has(edge.id)) {
-        const existingId = await assertExistingEdgeBelongsToCanvas(
-          ctx,
-          edge.id,
-          canvasId,
-        );
-        if (existingId) {
-          edgeIdBySnapshotId.set(edge.id, existingId);
-        }
+      const currentEdge = currentEdgeById.get(edge.id);
+      if (currentEdge) {
+        edgeIdBySnapshotId.set(edge.id, currentEdge._id);
       }
     }
 
@@ -276,6 +281,17 @@ export const restoreSnapshot = mutation({
 
       const existingEdgeId = edgeIdBySnapshotId.get(edge.id);
       if (existingEdgeId) {
+        const currentEdge = currentEdgeById.get(edge.id);
+        if (
+          currentEdge &&
+          currentEdge.sourceNodeId === sourceNodeId &&
+          currentEdge.targetNodeId === targetNodeId &&
+          currentEdge.sourceHandle === edge.sourceHandle &&
+          currentEdge.targetHandle === edge.targetHandle &&
+          currentEdge.kind === edge.kind
+        ) {
+          continue;
+        }
         await ctx.db.patch(existingEdgeId, {
           sourceNodeId,
           targetNodeId,
