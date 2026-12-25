@@ -744,6 +744,10 @@
       "manage": "Manage",
       "redirectingToCheckoutTitle": "Redirecting…",
       "redirectingToCheckoutDesc": "You're being redirected to secure checkout.",
+      "redirectFailedTitle": "Redirect failed",
+      "redirectFailedDesc": "Please try again in a moment.",
+      "checkoutUnavailable": "Purchases are currently unavailable. You can keep using your credits.",
+      "checkoutHint": "Prices include VAT. Credits are added once your payment is confirmed.",
       "openingPortalTitle": "Opening portal…",
       "openingPortalDesc": "You're being redirected to subscription management.",
       "testGrantFailedTitle": "Credit grant failed"

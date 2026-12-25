@@ -107,7 +107,7 @@ Aktiv registriert ist derzeit nur der Instagram Post Agent (`instagram-post-agen
 | `lib/ai-text-models.ts` | Text Model Metadaten. |
 | `lib/image-transform-models.ts` | Image Transform Operation-/Model-Metadaten. |
 | `lib/tier-credits.ts` | Öffentliche Tier-Normalisierung. |
-| `lib/polar-products.ts` | Polar Product IDs, Tiers und Top-up-Konfiguration. |
+| `lib/billing-products.ts` | Katalog der Pläne und Top-up-Pakete. |
 | `lib/topup-calculator.ts` | Bonus-/Top-up-Berechnungen. |
 
 ## Auth, Infrastruktur, UX und Dashboard-Helfer

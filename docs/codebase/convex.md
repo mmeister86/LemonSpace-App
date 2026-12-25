@@ -29,7 +29,7 @@ Diese Dateien werden durch Convex regeneriert.
 
 | Datei | Verantwortung |
 |-------|---------------|
-| `convex/auth.ts` | Better Auth Setup: E-Mail/Passwort, Magic Links via Resend, Polar Better-Auth Integration, Current-User Queries. |
+| `convex/auth.ts` | Better Auth Setup: E-Mail/Passwort, Magic Links via Resend, Current-User Queries. |
 | `convex/auth.config.ts` | Custom JWT Provider Config für Better Auth/Convex. |
 | `convex/helpers.ts` | `requireAuth` und `optionalAuth`. |
 | `convex/authz_helpers.ts` | Ownership-/Zugriffsassertions für Canvas und Nodes. |
@@ -65,8 +65,11 @@ Diese Dateien werden durch Convex regeneriert.
 |-------|---------------|
 | `convex/credits.ts` | Tier Config, Balance/Subscription/Activity Queries, Init/Test Grants, Reservation/Commit/Release, Abuse Limits, Cleanup, Subscription/Top-up Mutations. |
 | `convex/job_credit_flow.ts` | Gemeinsame Credit-Orchestrierung für async AI Jobs. |
-| `convex/polar.ts` | Interne Polar Webhook Mutations für Subscription Activation/Revocation und Top-ups. |
-| `convex/polar_utils.ts` | Polar Idempotency Keys und Single-Registration Utilities. |
+| `convex/billing.ts` | Checkout, Kundenportal und Buchungs-Mutations für Stripe. |
+| `convex/stripe_webhooks.ts` | Übersetzt verifizierte Stripe-Events in Buchungen. |
+| `convex/billing_utils.ts` | Reine Billing-Regeln (Credits, Erstattungen, Status). |
+| `convex/stripe_client.ts` | Stripe-Clients, Env-Flags und Lookups. |
+| `convex/stripe_setup.ts` | Wiederholbares Anlegen von Produkten, Preisen, Portal und Webhook. |
 
 ## AI, Agenten und Provider-Jobs
 

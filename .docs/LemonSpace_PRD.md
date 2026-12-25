@@ -295,7 +295,7 @@ Agent Nodes sind ein spezieller Node-Typ auf dem Canvas. Sie fungieren als Smart
 | Canvas / Flow | @xyflow/react | ehem. react-flow-renderer |
 | Drag & Drop | dnd-kit | Empfohlen über react-dnd (bessere Performance) |
 | Deployment | Coolify | VPS-Deployment für alle Self-hosted Services |
-| Payment | Polar.sh | MoR, VAT-Handling, Better Auth Plugin (@polar-sh/better-auth) |
+| Payment | Stripe Managed Payments | MoR, VAT-Handling, Convex-Komponente (@convex-dev/stripe) |
 | Input Validation | Zod | Frontend + Backend, Convex Mutations |
 | In-Memory Store | Redis | Self-hosted via Coolify |
 | Rate Limiting | Redis-backed | Next.js Middleware / Route Handler |
@@ -494,7 +494,7 @@ Subscription
 ├── tier             // free | starter | pro | max | business
 ├── status           // active | cancelled | past_due | trialing
 ├── currentPeriodStart / currentPeriodEnd
-└── polarSubscriptionId?
+└── stripeSubscriptionId?
 ```
 
 ### Adjustment Presets
@@ -526,16 +526,16 @@ MediaItem
 ├── createdAt, updatedAt, lastUsedAt
 ```
 
-### Webhook Idempotency
+### Billing Grants
 
 ```
-WebhookIdempotencyEvent
+BillingGrant
 ├── id
-├── provider          // polar
-├── scope             // topup_paid | subscription_activated_cycle | subscription_revoked
-├── idempotencyKey
 ├── userId
-├── polarOrderId?, polarSubscriptionId?
+├── reference         // Stripe Checkout Session oder Invoice, eindeutig
+├── kind              // subscription | topup
+├── credits
+├── refundedCredits, deductedCredits
 ├── createdAt
 ```
 
@@ -558,7 +558,7 @@ Nutzer arbeiten mit **Credits** statt mit Euro-Beträgen. Ein Credit entspricht 
 
 ### Abo-Stufen
 
-Preise kalkuliert mit ≥28% Netto-Marge nach Polar Gebühr (4% + $0,40 + 1,5% intl. + 0,5% Subscription) und 19% USt.
+Preise ursprünglich (vor dem Wechsel zu Stripe, noch nicht neu kalkuliert) mit ≥28% Netto-Marge nach Polar Gebühr (4% + $0,40 + 1,5% intl. + 0,5% Subscription) und 19% USt.
 
 | Tier | Preis/Monat | Credits/Monat | Echte Marge | €/Credit | Zielgruppe |
 |------|-------------|---------------|-------------|----------|------------|
@@ -723,7 +723,7 @@ Agent Status: analyzing
 | OpenRouter Integration (Gemini 2.5 Flash Image) | ✅ Erledigt |
 | Credit-System: Balance, Reservation+Commit | ✅ Erledigt |
 | Abo-Verwaltung: Free/Starter/Pro/Max Tiers | ✅ Erledigt |
-| Polar Integration: Checkout, Webhooks | ✅ Erledigt |
+| Stripe-Integration: Checkout, Webhooks (ersetzt Polar) | ✅ Erledigt |
 | Credit-Nachkauf: Fixe Top-Ups + Custom | ✅ Erledigt |
 | Node-Status-Modell (idle/executing/done/error) | ✅ Erledigt |
 | WebGL Image Pipeline (Adjustments) | ✅ Erledigt |
@@ -819,7 +819,7 @@ Die drei Tracks können parallel bearbeitet werden. Reihenfolge innerhalb jedes 
 | Authentifizierung | ✅ Better Auth (self-hosted, open-source) |
 | Tailwind v4 | ✅ v4 ist Standard, keine Migration nötig |
 | Pricing / Credit-System | ✅ Credit-Abstraktion (1 Cr = €0,01 intern), 4 Tiers, Reservation+Commit, Top-Up |
-| Payment Provider | ✅ Polar (Merchant of Record, VAT-Handling) |
+| Payment Provider | ✅ Stripe Managed Payments (Merchant of Record, VAT-Handling); Polar hat LemonSpace wegen KI-Generierung abgelehnt |
 | Self-Hosting-Strategie | ⏳ docker-compose.yml + .env.example + README noch auszuarbeiten |
 | Convex Lock-in | ✅ Bewusst akzeptiert; Migrations-Pfad: Convex Cloud EU |
 | OpenRouter Image-Modelle | ✅ Alle 9 Modelle aktiv mit serverseitigem Tier-Enforcement |

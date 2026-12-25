@@ -318,29 +318,24 @@ export default defineSchema({
     ),
     currentPeriodStart: v.number(),                // Timestamp (ms)
     currentPeriodEnd: v.number(),                  // Timestamp (ms)
-    polarSubscriptionId: v.optional(v.string()),
-    lemonSqueezySubscriptionId: v.optional(v.string()),
-    lemonSqueezyCustomerId: v.optional(v.string()),
+    stripeSubscriptionId: v.optional(v.string()),
     cancelAtPeriodEnd: v.optional(v.boolean()),    // Kündigung zum Periodenende
   })
     .index("by_user", ["userId"])
-    .index("by_polar", ["polarSubscriptionId"])
-    .index("by_lemon_squeezy", ["lemonSqueezySubscriptionId"]),
+    .index("by_stripe_subscription", ["stripeSubscriptionId"]),
 
-  webhookIdempotencyEvents: defineTable({
-    provider: v.union(v.literal("polar")),
-    scope: v.union(
-      v.literal("topup_paid"),
-      v.literal("subscription_activated_cycle"),
-      v.literal("subscription_revoked")
-    ),
-    idempotencyKey: v.string(),
+  // Eine Zeile pro bezahlter Stripe-Zahlung: verhindert doppelte Gutschriften und
+  // hält fest, wie viele Credits durch Erstattungen zurückgeholt wurden.
+  billingGrants: defineTable({
     userId: v.string(),
-    polarOrderId: v.optional(v.string()),
-    polarSubscriptionId: v.optional(v.string()),
+    reference: v.string(),                         // Checkout Session (cs_…) oder Invoice (in_…)
+    kind: v.union(v.literal("subscription"), v.literal("topup")),
+    credits: v.number(),
+    refundedCredits: v.number(),                   // Credits, die auf den erstatteten Anteil entfallen
+    deductedCredits: v.number(),                   // Davon tatsächlich abgezogen (Guthaben nie unter 0)
     createdAt: v.number(),
   })
-    .index("by_provider_key", ["provider", "idempotencyKey"])
+    .index("by_reference", ["reference"])
     .index("by_user", ["userId"]),
 
   // ==========================================================================

@@ -156,11 +156,11 @@ Kompakt statt erschöpfend. Details wandern in eigene Architecture Decision Reco
 | Thema | Entscheidung | Status |
 |-------|-------------|--------|
 | Backend | Convex (self-hosted). Bewusster Lock-in für Realtime, Storage, Jobs. Migrations-Pfad: Convex Cloud EU. | ✅ |
-| Auth | Better Auth + Magic Link (via polar-sh/better-auth plugin) | ✅ |
+| Auth | Better Auth + Magic Link | ✅ |
 | AI Layer | OpenRouter als primäre AI-Schicht. Alle 9 Image-Modelle aktiv, serverseitiges Tier-Enforcement, tier-aware Model Selector. | ✅ |
 | Video & Transform Provider | Freepik Async Tasks für KI-Video und Bildtransformationen; Polling mit Timeout/Retry. | ✅ |
 | Self-hosted KI | rembg, Real-ESRGAN, GFPGAN bleiben optionale spätere Provider-Alternative. | ⏳ |
-| Payment | Polar.sh (MoR, VAT, Better Auth Plugin @polar-sh/better-auth) | ✅ |
+| Payment | Stripe Managed Payments (MoR, VAT, @convex-dev/stripe) | ✅ |
 | Credits | Reservation + Commit. Credit-Abstraktion (1 Cr = €0,01 OR intern). Markup: 2× Bild, 2,5–3× Agent. | ✅ |
 | Pricing | 4 Tiers: Free (50 Cr) / Starter €8 (400 Cr) / Pro €59 (3.300 Cr) / Max €119 (6.700 Cr). ≥29% Marge. Top-Up: fix + Custom. | ✅ |
 | Lizenz | BSL 1.1, 3J Change Date → Apache 2.0. Private Nutzung frei. | ✅ |
@@ -217,9 +217,9 @@ Ohne messbare Ziele ist jedes PRD Wünsch-dir-was. Diese Metriken entscheiden, o
 
 | Metrik | Ziel (6 Monate) | Messung |
 |--------|-----------------|---------|
-| Conversion Free → Paid | > 5% | Polar Events |
+| Conversion Free → Paid | > 5% | Stripe Events |
 | COGS pro aktivem Workspace | < 70% des Credit-Werts | OpenRouter-Kosten / aktive User |
-| MRR | €2.000+ | Polar Dashboard |
+| MRR | €2.000+ | Stripe Dashboard |
 | Churn (monatlich) | < 8% | Subscription-Events |
 
 ---
@@ -266,8 +266,8 @@ Priorisiert nach Abhängigkeiten. Jeder Schritt hat ein klares Artefakt.
 | 3 | Basis-Canvas mit @xyflow/react | Funktionierender Canvas mit Bild- und Prompt-Nodes | ✅ |
 | 4 | OpenRouter-Prototyp | Image Gen (Gemini 2.5 Flash) funktioniert im Canvas | ✅ |
 | 5 | Compare + Export | PNG-Export aus Frame-Nodes | ✅ |
-| 6 | Better Auth + Polar + Credit-System | Login, Checkout, Balance-Tracking, Reservation+Commit | ✅ |
-| 7 | Polar Webhook-Handling | Subscription-Events, automatische Credit-Zuweisung | ✅ |
+| 6 | Better Auth + Stripe + Credit-System | Login, Checkout, Balance-Tracking, Reservation+Commit | ✅ |
+| 7 | Stripe Webhook-Handling | Subscription-Events, automatische Credit-Zuweisung | ✅ |
 | 8 | WebGL Image Pipeline | Adjustment-Nodes mit GLSL-Shadern | ✅ |
 | 9 | Vollständige OpenRouter Integration | Alle 9 Modelle + Modellauswahl-UI | ✅ |
 | 10 | Agent Node | Analyse, Clarification, Execution, Output | ✅ |

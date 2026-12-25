@@ -31,9 +31,9 @@ Max:     6.700 Cr/Monat (€119)
 
 ## Payment-Integration
 
-**Polar.sh** ist der aktuelle Payment-Provider (MoR, VAT-Handling). Webhooks landen in `convex/http.ts` → `convex/polar.ts`.
+**Stripe** ist der Payment-Provider, mit Managed Payments als Merchant of Record (inkl. Umsatzsteuer). Die Komponenten nutzen `hooks/use-billing-redirect.ts`, das `api.billing.createCheckout` bzw. `api.billing.createPortalSession` aufruft und zu Stripe weiterleitet. Webhooks landen in `convex/http.ts` → `convex/stripe_webhooks.ts` → `convex/billing.ts`.
 
-> Hinweis: `convex/schema.ts` enthält noch `lemonSqueezySubscriptionId`-Felder — Überbleibsel einer früheren Integration. Lemon Squeezy ist nicht mehr aktiv. Polar-Felder (`polarSubscriptionId`) sind maßgeblich.
+Fehlt die Stripe-Konfiguration, liefert `api.billing.getConfig` `checkoutEnabled: false` und alle Kauf-Buttons sind deaktiviert.
 
 ---
 
@@ -45,8 +45,8 @@ Die Credit-Balance wird auch in `components/dashboard/credit-overview.tsx` angez
 
 ## Konventionen
 
-- Tier-Upgrades immer über Polar-Checkout (kein direktes Schreiben in `subscriptions`-Tabelle)
-- `topUp` Mutation (`convex/credits.ts`) für Credit-Nachkauf aufrufen
+- Tier-Wechsel immer über Stripe (kein direktes Schreiben in `subscriptions`-Tabelle)
+- Credit-Nachkauf immer über `createCheckout`; `credits.topUp` ist deaktiviert
 - Monatliches Top-Up-Limit pro Tier beachten (siehe `TIER_CONFIG.topUpLimit`)
 
 ---
@@ -76,7 +76,7 @@ Bietet:
 - Feste Pakete (z.B. 100 Credits, 500 Credits)
 - Custom-Betrag
 - Bonus-Staffel-Berechnung (`topup-calculator.ts`)
-- Direkter Checkout über Polar
+- Direkter Checkout über Stripe
 
 ---
 

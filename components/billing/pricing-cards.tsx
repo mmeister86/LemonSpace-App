@@ -6,37 +6,24 @@
  */
 
 import { useAuthQuery } from "@/hooks/use-auth-query";
-import { useTranslations } from "next-intl";
 import { Check } from "lucide-react";
-import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
-import { authClient } from "@/lib/auth-client";
+import { useBillingRedirect } from "@/hooks/use-billing-redirect";
 import {
   normalizeTier,
   SUBSCRIPTION_PRODUCTS,
   TIER_MONTHLY_CREDITS,
-} from "@/lib/polar-products";
-import { toast } from "@/lib/toast";
+} from "@/lib/billing-products";
 
 const TIER_ORDER = ["free", "starter", "pro", "max"] as const;
 
 export function PricingCards() {
-  const t = useTranslations('toasts');
-  const [liveMessage, setLiveMessage] = useState("");
+  const { canRedirect, liveMessage, openCheckout } = useBillingRedirect();
   const subscription = useAuthQuery(api.credits.getSubscription);
   const currentTier = normalizeTier(subscription?.tier);
-
-  async function handleCheckout(polarProductId: string) {
-    setLiveMessage(t('billing.redirectingToCheckoutTitle'));
-    toast.info(
-      t('billing.redirectingToCheckoutTitle'),
-      t('billing.redirectingToCheckoutDesc'),
-    );
-    await authClient.checkout({ products: [polarProductId] });
-  }
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -105,8 +92,8 @@ export function PricingCards() {
             </ul>
             <Button
               variant={tier === "pro" ? "default" : "outline"}
-              disabled={isCurrent}
-              onClick={() => handleCheckout(product.polarProductId)}
+              disabled={isCurrent || !canRedirect}
+              onClick={() => void openCheckout(tier)}
             >
               {isCurrent
                 ? "Current plan"

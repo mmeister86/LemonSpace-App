@@ -6,6 +6,9 @@ Geteilte React-Hooks. Nur client-side (`"use client"`).
 
 ## Hooks im Überblick
 
+### `use-billing-redirect.ts`
+Leitet zu Stripe-Checkout oder Kundenportal weiter. Liefert `canRedirect`/`isUnavailable` für Buttons, zeigt Toasts und meldet Fehler.
+
 ### `use-auth-query.ts`
 
 ```typescript

@@ -648,6 +648,7 @@ export const getSubscription = query({
         tier: row.tier,
         status: row.status,
         currentPeriodEnd: row.currentPeriodEnd,
+        cancelAtPeriodEnd: row.cancelAtPeriodEnd ?? false,
       };
     } catch (error) {
       const identity = await ctx.auth.getUserIdentity();
@@ -1148,92 +1149,15 @@ export const releaseStaleReservations = internalMutation({
 });
 
 // ============================================================================
-// Mutations — Subscription & Top-Up (von Lemon Squeezy Webhooks aufgerufen)
+// Mutations — Top-Up (Gutschriften bucht convex/billing.ts)
 // ============================================================================
-
-/**
- * Subscription aktivieren / ändern.
- * Wird vom Lemon Squeezy Webhook aufgerufen.
- */
-export const activateSubscription = internalMutation({
-  args: {
-    userId: v.string(),
-    tier: v.union(
-      v.literal("free"),
-      v.literal("starter"),
-      v.literal("pro"),
-      v.literal("max"),
-      v.literal("business")
-    ),
-    lemonSqueezySubscriptionId: v.string(),
-    lemonSqueezyCustomerId: v.string(),
-    currentPeriodStart: v.number(),
-    currentPeriodEnd: v.number(),
-  },
-  handler: async (ctx, args) => {
-    const config = TIER_CONFIG[args.tier];
-
-    // Bestehende Subscription deaktivieren
-    const existing = await ctx.db
-      .query("subscriptions")
-      .withIndex("by_user", (q) => q.eq("userId", args.userId))
-      .order("desc")
-      .first();
-
-    if (existing) {
-      await ctx.db.patch(existing._id, { status: "cancelled" });
-    }
-
-    // Neue Subscription erstellen
-    await ctx.db.insert("subscriptions", {
-      userId: args.userId,
-      tier: args.tier,
-      status: "active",
-      currentPeriodStart: args.currentPeriodStart,
-      currentPeriodEnd: args.currentPeriodEnd,
-      lemonSqueezySubscriptionId: args.lemonSqueezySubscriptionId,
-      lemonSqueezyCustomerId: args.lemonSqueezyCustomerId,
-    });
-
-    // Credits gutschreiben
-    const balance = await ctx.db
-      .query("creditBalances")
-      .withIndex("by_user", (q) => q.eq("userId", args.userId))
-      .unique();
-
-    if (balance) {
-      await ctx.db.patch(balance._id, {
-        balance: balance.balance + config.monthlyCredits,
-        monthlyAllocation: config.monthlyCredits,
-        updatedAt: Date.now(),
-      });
-    } else {
-      await ctx.db.insert("creditBalances", {
-        userId: args.userId,
-        balance: config.monthlyCredits,
-        reserved: 0,
-        monthlyAllocation: config.monthlyCredits,
-        updatedAt: Date.now(),
-      });
-    }
-
-    // Transaktion loggen
-    await ctx.db.insert("creditTransactions", {
-      userId: args.userId,
-      amount: config.monthlyCredits,
-      type: "subscription",
-      status: "committed",
-      description: `Abo-Gutschrift — ${args.tier} Tier`,
-    });
-  },
-});
 
 /**
  * Legacy Top-Up Endpoint.
  *
  * Security hardening (P0.1): direkte Credit-Gutschriften ueber einen oeffentlichen
  * Mutationspfad sind deaktiviert. Credits duerfen nur ueber verifizierte
- * Payment-Webhooks (convex/polar.ts) verbucht werden.
+ * Payment-Webhooks (convex/billing.ts) verbucht werden.
  */
 export const topUp = mutation({
   args: {
@@ -1253,7 +1177,7 @@ export const topUp = mutation({
       code: "TOPUP_DISABLED",
       data: {
         message:
-          "Direct top-up credits are disabled. Start checkout via Polar and wait for webhook confirmation.",
+          "Direct top-up credits are disabled. Start checkout via Stripe and wait for webhook confirmation.",
       },
     });
   },

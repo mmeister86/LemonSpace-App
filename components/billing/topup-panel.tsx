@@ -6,24 +6,13 @@
  */
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
 
-import { authClient } from "@/lib/auth-client";
-import { TOPUP_PRODUCTS } from "@/lib/polar-products";
-import { toast } from "@/lib/toast";
+import { useBillingRedirect } from "@/hooks/use-billing-redirect";
+import { TOPUP_PRODUCTS } from "@/lib/billing-products";
 
 export function TopupPanel() {
   const t = useTranslations('toasts');
-  const [liveMessage, setLiveMessage] = useState("");
-
-  async function handleTopup(polarProductId: string) {
-    setLiveMessage(t('billing.redirectingToCheckoutTitle'));
-    toast.info(
-      t('billing.redirectingToCheckoutTitle'),
-      t('billing.redirectingToCheckoutDesc'),
-    );
-    await authClient.checkout({ products: [polarProductId] });
-  }
+  const { canRedirect, isUnavailable, liveMessage, openCheckout } = useBillingRedirect();
 
   return (
     <div className="space-y-6">
@@ -32,9 +21,10 @@ export function TopupPanel() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {TOPUP_PRODUCTS.map((product) => (
             <button
-              key={product.polarProductId}
-              onClick={() => handleTopup(product.polarProductId)}
-              className="rounded-lg border bg-card p-4 text-left transition-colors hover:border-primary"
+              key={product.key}
+              onClick={() => void openCheckout(product.key)}
+              disabled={!canRedirect}
+              className="rounded-lg border bg-card p-4 text-left transition-colors hover:border-primary disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-border"
               type="button"
             >
               <p className="text-lg font-semibold tabular-nums">EUR {product.price}</p>
@@ -47,7 +37,9 @@ export function TopupPanel() {
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Angezeigt werden nur kaufbare Top-up Pakete aus der serverseitigen Polar-Produktkonfiguration.
+        {isUnavailable
+          ? t("billing.checkoutUnavailable")
+          : t("billing.checkoutHint")}
       </p>
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {liveMessage}

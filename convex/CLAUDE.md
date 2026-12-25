@@ -20,7 +20,11 @@ Convex ist das vollständige Backend von LemonSpace: Datenbank, Realtime-Subscri
 | `helpers.ts` | `requireAuth()` + `optionalAuth()` für Auth-Checks |
 | `batch_validation_utils.ts` | Validierung von Batch-Node-Operationen |
 | `../lib/canvas-connection-policy.ts` | Verbindungspolitiken zwischen Nodes (liegt in `lib/`, wird von Backend und Frontend gemeinsam genutzt) |
-| `polar.ts` | Polar.sh Webhook-Handler (Subscriptions) |
+| `billing.ts` | Checkout, Kundenportal und Buchungs-Mutations für Stripe |
+| `billing_utils.ts` | Reine Billing-Regeln: Credits pro Rechnung, Erstattungen, Abo-Status |
+| `stripe_client.ts` | Stripe-Clients, Env-Flags, Lookups für Preise und Portal |
+| `stripe_webhooks.ts` | Übersetzt verifizierte Stripe-Events in Buchungen |
+| `stripe_setup.ts` | Legt Produkte, Preise, Portal und optional den Webhook in Stripe an |
 | `pexels.ts` | Pexels Stock-Bilder API |
 | `freepik.ts` | Freepik Asset-Browser API + Video-Generierungs-Client |
 | `agents.ts` | Agent-Orchestrierung: Tool-Harness-Runs (aktiv), Legacy Analyze/Execute-Flow, Clarifications, Stream-Prepare/Finalize, Scheduler/Credits-Integration |
@@ -39,7 +43,6 @@ Convex ist das vollständige Backend von LemonSpace: Datenbank, Realtime-Subscri
 | `ai_retry.ts` | Retry-Logik für AI-Generierung (`generateImageWithAutoRetry`, aus `ai.ts` extrahiert) |
 | `media.ts` | Media-Archivierung: Persistierung von Media-Items (Bilder, Videos, Assets) mit Deduplication und Preview-Generierung |
 | `migrations.ts` | Schema-Migrations-Helpers für Convex |
-| `polar_utils.ts` | Gemeinsame Polar.sh Utilities für Subscription- und TopUp-Handling |
 | `presets.ts` | Adjustment-Preset CRUD (list, save, remove) |
 | `users.ts` | User-Management (Settings, Locale) |
 
@@ -94,13 +97,13 @@ Alle Node-Typen werden über Validators definiert: `phase1NodeTypeValidator`, `n
 
 **`creditTransactions`** — Jede Credit-Bewegung. Types: `subscription | topup | usage | reservation | refund`. Status: `committed | reserved | released | failed`. Optionale Felder: `provider` (`openrouter` | `freepik`), `videoMeta` (`model`, `durationSeconds`, `hasAudio`). `credits.listActivity` liefert den lokal cachebaren Rohdatensatz für `/dashboard/usage`; Filter, Sortierung und Pagination passieren dort clientseitig. Die Queries `credits.listActivity` (Datumsbereich), `credits.getUsageStats` und `dashboard.getSnapshot` (Monatsbeginn) begrenzen das Lesen per Index-Range auf `_creationTime` (`gte`/`lte` direkt nach den Equality-Feldern); die JS-Filter bleiben als Absicherung bestehen.
 
-**`subscriptions`** — Aktive Subscription. Tier: `free | starter | pro | max | business`. Feld `cancelAtPeriodEnd` markiert zum Periodenende gekündigte Subscriptions. Legacy-Felder `lemonSqueezySubscriptionId` und `lemonSqueezyCustomerId` existieren für Abwärtskompatibilität.
+**`subscriptions`** — Aktive Subscription. Tier: `free | starter | pro | max | business`. Feld `cancelAtPeriodEnd` markiert zum Periodenende gekündigte Subscriptions. `stripeSubscriptionId` verknüpft mit Stripe. Geschrieben wird die Tabelle nur von `billing.syncSubscription`.
 
 **`dailyUsage`** — Täglicher Zähler pro User für Abuse-Prevention. Key: `userId + date (ISO)`.
 
 **`mediaItems`** — Persistierte Media-Library pro User. Felder: `ownerId`, `kind` (`image|video|asset`), `source` (`upload|ai-image|ai-video|freepik-asset|pexels-video`), `dedupeKey`, `title`, `filename`, `mimeType`, `storageId`, `previewStorageId`, `originalUrl`, `previewUrl`, `sourceUrl`, `providerAssetId`, `width`, `height`, `durationSeconds`, `metadata`, `firstSourceCanvasId`, `firstSourceNodeId`, `createdAt`, `updatedAt`, `lastUsedAt`. Index: `by_owner_updated`, `by_owner_kind_updated`, `by_owner_dedupe`, `by_owner_storage`, `by_owner_preview_storage` (Punkt-Lookups zur Ownership-Prüfung in `batchGetUrlsForUserMedia`).
 
-**`webhookIdempotencyEvents`** — Idempotenz-Layer für Webhook-Events. Felder: `provider` (`polar`), `scope` (`topup_paid|subscription_activated_cycle|subscription_revoked`), `idempotencyKey`, `userId`, `polarOrderId?`, `polarSubscriptionId?`, `createdAt`. Index: `by_provider_key`, `by_user`.
+**`billingGrants`** — Eine Zeile pro bezahlter Stripe-Zahlung. `reference` (`cs_…`/`in_…`) macht Gutschriften einmalig, `refundedCredits`/`deductedCredits` halten den Erstattungsstand. Index: `by_reference`, `by_user`.
 
 **`userSettings`** — User-Einstellungen. Felder: `userId`, `locale?` (`de|en`), `onboarding?` (`dashboardTour`/`canvasTour` mit `status` started|completed|skipped, `lastStep`, Zeitstempeln; `firstWorkspaceCreatedAt`, `firstOutputCreatedAt`), `createdAt`, `updatedAt`. Index: `by_user`.
 

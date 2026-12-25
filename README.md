@@ -21,9 +21,8 @@ beyond the original MVP README:
   connection validation, magnetic handles, grouped/frame nodes, media nodes,
   image/video generation nodes, transform nodes, adjustment nodes, mixer,
   compare, render, and agent nodes.
-- Polar.sh billing and top-ups with credit reservation/commit flows. Lemon
-  Squeezy fields still exist in the schema for compatibility but are no longer
-  the active payment path.
+- Stripe billing (Managed Payments) for subscriptions and top-ups, with credit
+  reservation/commit flows.
 - Freepik-backed AI video generation, OpenRouter-backed image/text/agent
   generation, Pexels/Freepik asset browsing, and a persistent media library.
 - Dashboard snapshot caching and a detailed credit activity page with local
@@ -44,7 +43,7 @@ For file-by-file documentation, start at
 | Backend | Convex queries, mutations, actions, storage, scheduler, HTTP routes |
 | Auth | Better Auth with Convex integration |
 | AI | OpenRouter, Freepik video APIs, local image-pipeline utilities |
-| Billing | Polar.sh, internal credit ledger, Redis-backed rate limiting |
+| Billing | Stripe via `@convex-dev/stripe`, internal credit ledger, Redis-backed rate limiting |
 | Observability | Sentry for Next.js, Rybbit analytics |
 | Tests | Vitest with focused component, lib, Convex, and pipeline tests |
 | i18n | `next-intl`, `messages/de.json`, `messages/en.json` |
@@ -57,7 +56,7 @@ For file-by-file documentation, start at
 - pnpm
 - A Convex deployment or local Convex development setup
 - Optional local services depending on the feature you test: Redis, provider API
-  keys, Polar webhook configuration
+  keys, Stripe sandbox configuration
 
 ### Install and Run
 
@@ -106,7 +105,8 @@ used by the codebase include:
 | `OPENROUTER_API_KEY` | Image, text, and agent generation |
 | `FREEPIK_API_KEY` | Video generation and Freepik asset/search APIs |
 | `PEXELS_API_KEY` | Pexels video proxy/search |
-| `POLAR_ACCESS_TOKEN`, `POLAR_WEBHOOK_SECRET` | Billing and webhook handling |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Billing (Convex env); purchases stay disabled until both are set |
+| `STRIPE_MANAGED_PAYMENTS` | Optional (Convex env); `false` uses plain Stripe, sales tax is then up to you |
 | `RESEND_API_KEY` | Auth email delivery |
 | `REDIS_URL` or `REDIS_HOST`/`REDIS_PORT`/`REDIS_PASSWORD` | Rate limiting |
 | `INTERNAL_CREDITS_ENABLED` | Credit reservation/commit flow |
@@ -175,7 +175,7 @@ React Flow implementation exists.
 
 Convex is the backend boundary: schema, auth integration, graph queries, media
 archive, storage URL batching, AI jobs, credit ledger, dashboard snapshots,
-Polar webhooks, provider polling, migrations, and rate-limited operations live
+Stripe webhooks, provider polling, migrations, and rate-limited operations live
 there. Do not edit `convex/_generated/` manually.
 
 ### AI, Agents, and Media
@@ -196,9 +196,20 @@ canvases through `api.dashboard.getSnapshot`, then caches that snapshot in
 localStorage for fast repeat visits. The usage page loads the credit activity
 dataset once and filters/sorts/paginates locally.
 
-Billing is Polar-first. Tiers and credit amounts are defined in
-`convex/credits.ts`; UI should read backend values instead of duplicating tier
-configuration.
+Billing runs on Stripe. Plans and credit packs live in
+`lib/billing-products.ts`, tier limits in `convex/credits.ts`. Credits are only
+booked from verified webhooks (`convex/stripe_webhooks.ts`).
+
+To set up a Stripe environment (sandbox or live):
+
+1. Enable Managed Payments in the Stripe Dashboard.
+2. `pnpm exec convex env set STRIPE_SECRET_KEY` and paste the key.
+3. `pnpm exec convex run stripe_setup:run '{"createWebhook": true}'` creates
+   products, prices, portal configuration, and the webhook, and prints the
+   webhook secret once.
+4. `pnpm exec convex env set STRIPE_WEBHOOK_SECRET` and paste that secret.
+
+Rerun `stripe_setup:run` without arguments after changing a price.
 
 ## Documentation Map
 

@@ -42,13 +42,13 @@ Diese Seite dokumentiert `components/` außerhalb von `components/canvas/`. Die 
 
 ## Billing Components
 
-**Arbeitskontext:** [`components/billing/CLAUDE.md`](../../components/billing/CLAUDE.md). Die aktuelle Implementierung nutzt Polar; ältere Lemon-Squeezy-Bezüge sind Legacy-Kontext.
+**Arbeitskontext:** [`components/billing/CLAUDE.md`](../../components/billing/CLAUDE.md). Die aktuelle Implementierung nutzt Stripe Managed Payments.
 
 | Datei | Verantwortung |
 |-------|---------------|
 | `components/billing/pricing-cards.tsx` | Tier Cards, Current-Plan Highlight und Checkout über `authClient.checkout`. |
-| `components/billing/manage-subscription.tsx` | Aktueller Tier-/Statusblock und Polar Customer Portal Link. |
-| `components/billing/topup-panel.tsx` | Feste Top-up Pakete aus `TOPUP_PRODUCTS` mit Polar Checkout. |
+| `components/billing/manage-subscription.tsx` | Aktueller Tier-/Statusblock und Link zum Stripe-Kundenportal. |
+| `components/billing/topup-panel.tsx` | Feste Top-up Pakete aus `TOPUP_PRODUCTS` mit Stripe Checkout. |
 
 ## Media Components
 
@@ -115,4 +115,4 @@ Die meisten Dateien sind ShadCN-/Radix-style Copy-Paste-Primitives. Sie sind nic
 
 - ShadCN-Primitives sind lokal kopiert; Änderungen sollten Design Tokens aus `app/globals.css` respektieren.
 - Dashboard Child Components sollen möglichst keine separaten Serverdaten-Queries starten; `app/dashboard/page-client.tsx` und `useDashboardSnapshot` bündeln Daten.
-- Billing-Komponenten sind Polar-zentriert; Legacy-Lemon-Squeezy-Felder existieren primär für Rückwärtskompatibilität im Backend-Schema.
+- Billing-Komponenten leiten über `hooks/use-billing-redirect.ts` zu Stripe weiter.

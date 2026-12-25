@@ -744,6 +744,10 @@
       "manage": "Verwalten",
       "redirectingToCheckoutTitle": "Weiterleitung…",
       "redirectingToCheckoutDesc": "Du wirst zum sicheren Checkout weitergeleitet.",
+      "redirectFailedTitle": "Weiterleitung fehlgeschlagen",
+      "redirectFailedDesc": "Bitte versuche es in einem Moment noch einmal.",
+      "checkoutUnavailable": "Käufe sind gerade nicht möglich. Dein Guthaben kannst du weiter nutzen.",
+      "checkoutHint": "Preise inklusive Umsatzsteuer. Credits werden nach bestätigter Zahlung gutgeschrieben.",
       "openingPortalTitle": "Portal wird geöffnet…",
       "openingPortalDesc": "Du wirst zur Aboverwaltung weitergeleitet.",
       "testGrantFailedTitle": "Gutschrift fehlgeschlagen"

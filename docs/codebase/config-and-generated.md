@@ -21,7 +21,7 @@ Diese Seite trennt manuell gepflegte Projektkonfiguration von generierten, insta
 | `sentry.edge.config.ts` | Edge Sentry Runtime Config. |
 | `AGENTS.md` | Repositoryweite Agent-/Arbeitsanweisungen inkl. Next.js- und Backlog-Hinweisen. |
 | `CLAUDE.md` | Claude/Kilo-Einstieg mit Sub-Dokumentation und Design Context. |
-| `README.md` | Produkt-/Setup-README; teilweise älter als aktuelle Polar-/Feature-Implementierung. |
+| `README.md` | Produkt-/Setup-README; teilweise älter als aktuelle Feature-Implementierung. |
 | `LICENSE.md` | Lizenzinformationen. |
 
 ## Public Assets

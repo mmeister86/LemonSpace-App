@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import type { DashboardSnapshot } from "@/hooks/use-dashboard-snapshot";
-import { normalizeTier } from "@/lib/polar-products";
+import { normalizeTier } from "@/lib/billing-products";
 import { formatCredits } from "@/lib/credits-activity";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
